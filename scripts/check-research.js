@@ -26,7 +26,7 @@ function walk(dir, out = []) {
 }
 
 const jobs = [
-  { name: 'drills', args: [path.join(BASE, 'drills', 'drill.exs'), 'verify'], show: true },
+  { name: 'drills', args: [path.join(__dirname, '..', 'exercises', 'drills', 'drill.exs'), 'verify'], show: true },
   ...walk(BASE).sort().map((file) => ({ name: path.relative(BASE, file), args: [file] })),
 ];
 

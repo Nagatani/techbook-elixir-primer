@@ -62,7 +62,7 @@ jspm_packages/
 .env.local
 
 # 基礎ドリルで読者が書き込むファイル
-docs/research/drills/work/
+exercises/drills/work/
 
 # Elixir / Mix
 _build/

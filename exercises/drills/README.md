@@ -5,7 +5,7 @@
 ## 使い方
 
 ```bash
-cd docs/research/drills
+cd exercises/drills
 elixir drill.exs 1
 ```
 
