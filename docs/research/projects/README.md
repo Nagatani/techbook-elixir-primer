@@ -1,11 +1,11 @@
 # QuickPollを、本物のプロジェクトにする
 
-2章と14〜21章の材料です。[quickpoll](../quickpoll/README.md)の1ファイルのコードを、Mixプロジェクトに育てました。どちらも、テストと例を自動で検査しています。
+2章、12章、14章、16〜21章の材料です。[quickpoll](../quickpoll/README.md)の1ファイルのコードを、Mixプロジェクトに育てました。どちらも、テストと例を自動で検査しています。
 
 | プロジェクト | 内容 | 章 |
 |---|---|---|
 | [core](core) | OTPだけで作った本体。外部のライブラリは使わない | 2、12、14 |
-| [web](web) | Phoenix、Ecto（SQLite）、LiveViewを加えた完成形 | 17〜21 |
+| [web](web) | Phoenix、Ecto（SQLite）、LiveViewを加えた完成形 | 16〜21 |
 
 `QuickPoll.Poll`（投票の決まり）は、2つのプロジェクトで**1文字も違いません**。画面やデータベースを足しても、計算は変えずに済みます。
 
@@ -101,6 +101,90 @@ mix phx.server
 - **`Registry.lookup/2`が、終わった直後のプロセスを返した。** 生きているかも確かめる`GenServer.whereis/1`に変えた。それでも、探してから呼ぶまでの間に終わることはある
 
 直したあとは、1,000回繰り返しても失敗しませんでした。14章で、この体験をそのまま読者に見せられます。
+
+## 16章：ライブラリとマクロ
+
+Erlangのコードと文書の読み方は、[erlang](../erlang/README.md)にまとめています。
+
+### 結果を、外部のサービスへ知らせる
+
+締め切ると、決められたURLへ結果をJSONで送ります。HTTPクライアントには[Req](https://req.hexdocs.pm/)を使いました。
+
+| 見る場所 | わかること |
+|---|---|
+| [notifier.ex](web/lib/quick_poll/notifier.ex) | ビヘイビアで約束を決め、`Task.Supervisor`の下で送る |
+| [webhook.ex](web/lib/quick_poll/notifier/webhook.ex) | 待つ時間の上限、再送、2回届いたときの目印 |
+| [notifier_test.exs](web/test/quick_poll/notifier_test.exs) | 本物の通信をせずに、失敗と再送を確かめる |
+
+- 投票のプロセスから直接送ると、相手の返事を待つ間、投票が止まる。別のプロセスに分けると止まらない（テストで確認）
+- Reqは、POSTを既定では再送しない。2回届くと困る処理が多いからである。再送するなら、同じ知らせだとわかる番号を付ける
+- 再送しても、届くことは保証できない。送る前にVMが止まれば失われる。必ず届けたいなら、送る予定をデータベースに書いておく
+- 送り先を利用者に入力させると、サーバーの内側へのアクセスに悪用される。この例では、運用する人が`WEBHOOK_URL`で決める
+
+`web`の`Notifier`は、投票のidも渡すので、`core`とは引数が1つ違います。
+
+### バージョンの条件（04_versions.exs）
+
+```
+~> 0.7    ["0.7.5", "0.7.9", "0.8.0"]
+~> 0.7.5  ["0.7.5", "0.7.9"]
+~> 1.0    ["1.0.0", "1.4.0"]
+>= 1.0.0  ["1.0.0", "1.4.0", "2.0.0"]
+正式版の前の版: false
+```
+
+`~>`は、書いた桁の1つ上が変わらない範囲を表します。実際に使う版は`mix.lock`が記録するので、コミットします。
+
+### コードはデータである（01_quote.exs）
+
+```
+1 + 2: {:+, [context: Elixir, imports: [{1, Kernel}, {2, Kernel}]], [1, 2]}
+関数の呼び出し: {:vote, [], [{:poll, [], Elixir}, "寿司"]}
+組み立てたコード: 1 + 2 * 3
+実行した結果: 7
+
+if の正体
+case open? do
+  x when :erlang.orelse(:erlang."=:="(x, false), :erlang."=:="(x, nil)) -> :closed
+  _ -> :vote
+end
+
+|> の正体
+Enum.frequencies(votes |> Map.values())
+```
+
+### 関数では書けないものだけを、マクロにする（02_first_macro.exs）
+
+```
+関数:   失敗: 理由はわからない
+マクロ: 失敗: map_size(votes) == 2（左は1、右は2）
+left は変わらない: 外側の変数
+```
+
+関数に届くのは、比べた結果の`false`だけです。マクロは比べる前のコードを受け取るので、何を比べたかまで伝えられます。ExUnitの`assert`が、`==`の左右を表示できるのも同じ理由です。
+
+### useの正体（03_what_use_does.exs）
+
+```
+use あり: child_spec/1、code_change/3、handle_call/3、handle_cast/2、handle_info/2、init/1、terminate/2
+use なし: init/1
+加わった child_spec: %{id: WithUse, restart: :transient, start: {WithUse, :start_link, [:arg]}}
+
+use の正体
+(
+  require GenServer
+  GenServer.__using__(restart: :transient)
+)
+
+use なしの状態: 0
+```
+
+継承との違いは、書き加えられた関数が、自分のモジュールの関数になることです。親にあたるものは、実行時には残りません。
+
+### 試していて見つけた落とし穴
+
+- **`if`で囲んでも、中の`import`は読み込まれる。** 観測の画面を`only: :dev`の依存にすると、本番のコンパイルが失敗した。`if`の条件に関係なく、中のマクロがコンパイル時に展開されるためである
+- **使うOTPの部品は、`mix.exs`に書く。** 書かずに`:httpc`を使うと、中のモジュールが見つからず失敗した。Mixが、宣言のない部品を検索先から外すためである
 
 ## 17章：PlugとPhoenix
 
@@ -238,19 +322,86 @@ aで投票。全員に届いた知らせ: %{"太郎" => "カレー", "花子" =>
 
 **本への提案:** 20章は、この失敗を中心に組み立てる。「1台で正しかった設計が、2台では壊れる」ことを、QuickPollで体験できる。
 
-## 21章：リリース
+## 21章：リリースと観測
 
-`MIX_ENV=prod mix release`で作った配布物を起動して、確かめました。
+### リリースとコンテナー
 
-- `SECRET_KEY_BASE`などの環境変数は、`config/runtime.exs`で起動時に読む
-- SQLiteを選んだひな形は、リリースの起動時に、自動でマイグレーションを実行する
-- 終了の合図（SIGTERM）を受けると、LiveViewの接続を順に切り、終了コード0で終わる。手元では約30ミリ秒だった
+[Dockerfile](web/Dockerfile)は2段に分けています。1段目でリリースを作り、2段目には、動かすのに要るものだけを入れます。
 
-コンテナーのイメージは、まだ作っていません。
+```bash
+cd docs/research/projects/web
+docker build -t quick-poll .
+export SECRET_KEY_BASE=$(openssl rand -hex 48)
+export RELEASE_COOKIE=$(openssl rand -hex 24)
+docker run --rm --name quick-poll --cpus=1.5 --memory=256m \
+  -p 127.0.0.1:4000:4000 -v quick-poll-data:/data \
+  -e SECRET_KEY_BASE -e RELEASE_COOKIE -e PHX_HOST=localhost quick-poll
+```
+
+確かめた結果は次のとおりです（2026-12-26、Docker、arm64）。
+
+| 確かめたこと | 結果 |
+|---|---|
+| イメージの大きさ | 195MB。うち、リリースは35MB |
+| 中にあるもの | ElixirとMixのコマンドは入らない。Erlang VMはリリースに含まれる |
+| `--cpus=1.5` | スケジューラーは1つになった |
+| メモリ | 投票50件の直後で、256MBのうち約160MBを使用 |
+| 読み取り専用のファイルシステム、一般の利用者 | 書き込み先を`/data`と`/tmp`に限れば動く |
+| `docker stop` | 1秒かからず、終了コード0で終わる |
+| 新しいコンテナーで起動し直す | 票が残っている |
+| `SECRET_KEY_BASE`がない | 起動せず、何が足りないかを表示する |
+
+### コンテナーで見つけた落とし穴
+
+- **ノードの合言葉（cookie）が、イメージに入る。** リリースを作るときに`releases/COOKIE`へ書かれる。イメージを読める人に知られるので、起動時に`RELEASE_COOKIE`で別の値を渡す。違う値では接続できないことも確かめた
+- **ひな形の`.dockerignore`は、`priv/static/assets/`を除く。** アセットのビルドを使わない構成（`--no-assets`）では、画面のJavaScriptまで除かれる。この例では、送るものだけを書く形に変えた
+- **`libsctp1`がないと、OTP 29は警告を出す。** 動作に問題はなかったが、`rpc`の出力に混ざって読みにくい
+- **`rpc`から出したログは、本体のログに現れなかった。** ログを試すときは、アプリケーションの中のプロセスから出す
+
+### ログと計測
+
+| 見る場所 | わかること |
+|---|---|
+| [json_formatter.ex](web/lib/quick_poll/json_formatter.ex) | 1件を1行のJSONにする。決めた項目だけを出し、秘密の値が混ざるのを防ぐ |
+| [quick_poll.ex](web/lib/quick_poll.ex)の`vote/3` | `:telemetry.span/3`で、待ち時間を含めた所要時間を知らせる |
+| [telemetry.ex](web/lib/quick_poll_web/telemetry.ex) | 何を集計するかの一覧。投票のidのように、種類が増え続ける値では分類しない |
+
+開発中は、`mix phx.server`のあとに`http://localhost:4000/dev/dashboard`を開くと、Phoenix LiveDashboardで計測値とプロセスを眺められます。本番では、この画面を入れていません。
+
+### わざと詰まらせて、原因をたどる
+
+[find_bottleneck.exs](web/examples/find_bottleneck.exs)は、別の接続がデータベースの書き込みを1秒ふさいだ状態で、200人が投票します。
+
+```
+普段: 200票、中央値12ミリ秒、最大25ミリ秒
+
+--- 詰まっている最中 ---
+メモリ: 72MB
+プロセス: 441個
+手紙のたまっているプロセス
+  199通 {:poll, "e16da928-9a39-4777-acba-0d5e242d6581"} 実行中: QuickPoll.Store.save_vote/3
+ほかの投票の表示: 0.0ミリ秒
+--- 解放したあと ---
+
+詰まったとき: 200票、中央値1087ミリ秒、最大1098ミリ秒
+失われずに残った票: 400
+```
+
+たどり方は次のとおりです。
+
+1. 計測値から、投票が急に遅くなったことがわかる
+2. [Diagnostics](web/lib/quick_poll/diagnostics.ex)が、手紙のたまっているプロセスを示す。`Process.set_label/1`で名前を付けたので、どの投票かもわかる
+3. 「実行中」の欄が`Store.save_vote/3`なので、計算ではなく、データベースへの書き込みで待っている
+4. ほかの投票の表示は遅れていない。詰まりは、この投票のプロセスに閉じている
+
+動いているリリースでも、同じように調べられます。止めたり、コードを変えたりする必要はありません。
+
+```bash
+docker exec quick-poll bin/quick_poll rpc "QuickPoll.Diagnostics.print()"
+```
 
 ## まだ足りないもの
 
 - ログインと権限。いまは、ブラウザーごとの番号で投票者を区別している。別のブラウザーを使えば、もう一度投票できる。締切も、誰でもできる
-- PostgreSQLでの確認
-- 負荷をかけたときの観測（21章）
-- 外部サービスへのHTTPでの通知（16章）
+- PostgreSQLでの確認。SQLiteのファイルは、別々のコンピューターのノードから共有するのに向かない。20章の構成を本番で使うなら、PostgreSQLへの切り替えが要る
+- インターネットへの公開と、計測値を外部のサービスに集める手順

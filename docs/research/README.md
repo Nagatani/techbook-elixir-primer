@@ -8,7 +8,7 @@
 | [java-to-elixir.md](java-to-elixir.md) | 文献から集めた「切り替えが必要な考え方」と、章への対応 |
 | [drills/README.md](drills/README.md) | 穴埋め式の基礎ドリル（12組、217問）。自動で採点する |
 | [quickpoll/README.md](quickpoll/README.md) | 本書の題材を、純粋な関数から監視ツリーと通知まで7段階で育てるコード |
-| [projects/README.md](projects/README.md) | QuickPollのMixプロジェクト2つ（OTPだけの本体と、Phoenix版）。2章と14〜21章の材料 |
+| [projects/README.md](projects/README.md) | QuickPollのMixプロジェクト2つ（OTPだけの本体と、Phoenix版）。2章、12章、14章、16〜21章の材料。[マクロの実演](macros)も含む |
 | [tools/README.md](tools/README.md) | メッセージの流れ、監視ツリー、混んでいるプロセスを表示する道具 |
 | [errors/README.md](errors/README.md) | エラー図鑑。実際に起こした41件の表示と、読み方、直し方 |
 | [erlang/README.md](erlang/README.md) | Erlangのコード、エラー、文書の読み方 |
