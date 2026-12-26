@@ -1,6 +1,6 @@
 # 動かして理解する：JavaからElixirへ
 
-Javaがわかる人が、Elixirの考え方を自分の手で確かめるための教材です。16題あります。1〜8はJavaと比べながら考え方を切り替える題、9〜16はElixirだけでErlang VMの性質と言語の落とし穴を確かめる題です。Javaのコードは比べて理解するためのもので、書籍には載せません。
+Javaがわかる人が、Elixirの考え方を自分の手で確かめるための教材です。17題あります。1〜8はJavaと比べながら考え方を切り替える題、9〜17はElixirだけでErlang VMの性質と言語の落とし穴を確かめる題です。Javaのコードは比べて理解するためのもので、書籍には載せません。
 
 ## 準備
 
@@ -1546,6 +1546,102 @@ elixir 16-message-bugs/message_bugs.exs
 
 - [See](../tools/README.md)を使い、割り込みが起きたときのメッセージの順番を表示する
 - 「互いに待つ」を、片方を`cast`に変えて解決する
+
+## 17. 再起動の上限は、共有される（11、12章）
+
+### 予想する
+
+10個の部屋のうち、部屋1だけが4回続けて落ちる。ほかの9部屋は、無事だろうか。
+
+### コード
+
+Elixir（[restart_limit.exs](17-restart-limit/restart_limit.exs)）
+
+```elixir
+Logger.configure(level: :none)
+
+defmodule Room do
+  use Agent
+
+  def start_link(id) do
+    Agent.start_link(fn -> 0 end, name: name(id))
+  end
+
+  def name(id), do: {:via, Registry, {Rooms, id}}
+
+  # 部屋を落とし、立て直されるのを待つ
+  def crash(id) do
+    with [{pid, _}] <- Registry.lookup(Rooms, id) do
+      Process.exit(pid, :kill)
+      Process.sleep(20)
+    end
+  end
+end
+
+defmodule Check do
+  # 部屋1だけを4回落とし、ほかの9部屋が無事かを数える
+  def run(label, child_spec) do
+    {:ok, sup} = DynamicSupervisor.start_link(max_restarts: 3)
+    Process.unlink(sup)
+
+    for id <- 1..10 do
+      {:ok, _} = DynamicSupervisor.start_child(sup, child_spec.(id))
+    end
+
+    for _ <- 1..4, do: Room.crash(1)
+
+    alive = Enum.count(2..10, &(Registry.lookup(Rooms, &1) != []))
+    IO.puts("#{label}: ほかの9部屋のうち、無事なのは#{alive}部屋")
+    if Process.alive?(sup), do: DynamicSupervisor.stop(sup)
+  end
+end
+
+{:ok, _} = Registry.start_link(keys: :unique, name: Rooms)
+
+# すべての部屋を、1つのスーパーバイザーが直接見る
+Check.run("直接の子にする", fn id -> {Room, id} end)
+
+# 部屋ごとに、専用のスーパーバイザーを挟む
+Check.run("専用の監視役を挟む", fn id ->
+  %{
+    id: id,
+    type: :supervisor,
+    restart: :temporary,
+    start:
+      {Supervisor, :start_link, [[{Room, id}], [strategy: :one_for_one]]}
+  }
+end)
+```
+
+### 実行する
+
+```bash
+elixir 17-restart-limit/restart_limit.exs
+```
+
+<details><summary>結果</summary>
+
+```
+直接の子にする: ほかの9部屋のうち、無事なのは0部屋
+専用の監視役を挟む: ほかの9部屋のうち、無事なのは9部屋
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+スーパーバイザーには、再起動の回数の上限があります。既定では、5秒間に3回です。この回数は子ごとではなく、**1つのスーパーバイザーの下で合計して**数えます。上限を超えると、「自分では直せない」と判断して、残りの子も止めて終わります。
+
+1つ目の形では、部屋1の失敗だけで上限を超え、無関係な9部屋も消えました。2つ目の形では、部屋ごとに専用のスーパーバイザーを挟みました。上限を超えて終わるのは、部屋1の監視役だけです。
+
+「1つが落ちても、ほかは無事」という性質は、プロセスを分けるだけでは手に入りません。失敗がどこで止まるかは、監視ツリーの形で決まります。
+
+</details>
+
+### 変えてみる
+
+- 専用のスーパーバイザーを`restart: :permanent`にすると、何が起こるか
+- `max_restarts: 100`にするだけの直し方と比べる。どんなときに足りなくなるか
 
 ## 理解の確認
 

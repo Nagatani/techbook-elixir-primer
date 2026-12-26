@@ -4,10 +4,11 @@
 
 | 文書 | 内容 |
 |---|---|
-| [hands-on/README.md](hands-on/README.md) | コードを動かして理解する教材（16題。1〜8はJavaとの比較、9〜16はVMと言語の落とし穴） |
+| [hands-on/README.md](hands-on/README.md) | コードを動かして理解する教材（17題。1〜8はJavaとの比較、9〜17はVMと言語の落とし穴） |
 | [java-to-elixir.md](java-to-elixir.md) | 文献から集めた「切り替えが必要な考え方」と、章への対応 |
 | [drills/README.md](drills/README.md) | 穴埋め式の基礎ドリル（12組、217問）。自動で採点する |
 | [quickpoll/README.md](quickpoll/README.md) | 本書の題材を、純粋な関数から監視ツリーと通知まで7段階で育てるコード |
+| [projects/README.md](projects/README.md) | QuickPollのMixプロジェクト2つ（OTPだけの本体と、Phoenix版）。2章と14〜21章の材料 |
 | [tools/README.md](tools/README.md) | メッセージの流れ、監視ツリー、混んでいるプロセスを表示する道具 |
 | [errors/README.md](errors/README.md) | エラー図鑑。実際に起こした41件の表示と、読み方、直し方 |
 | [erlang/README.md](erlang/README.md) | Erlangのコード、エラー、文書の読み方 |
@@ -24,7 +25,8 @@
 2. [drills](drills/README.md)の1〜7で、言語の基礎を固める。困ったら[errors](errors/README.md)を引く
 3. [hands-on](hands-on/README.md)の5〜8と、[drills](drills/README.md)の8〜12で、プロセスとOTPに進む。[tools](tools/README.md)で動きを確かめる
 4. [quickpoll](quickpoll/README.md)で、ここまでの知識を1つのアプリケーションにまとめる
-5. [hands-on](hands-on/README.md)の9〜16と[vm-guide.md](vm-guide.md)で、VMの注意点を知る
+5. [hands-on](hands-on/README.md)の9〜17と[vm-guide.md](vm-guide.md)で、VMの注意点を知る
+6. [projects](projects/README.md)で、テスト、画面、データベース、複数のノードへ広げる
 
 ## 進め方
 

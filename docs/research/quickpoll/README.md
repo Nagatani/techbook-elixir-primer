@@ -97,6 +97,7 @@ elixir step1_pure_functions.exs
 
 - 段階1: 1人が2つまで選べるようにする。`PollServer`は変えずに済むか
 - 段階3: `close_after`を2回呼ぶと、何が起こるか
+- 段階5: 1つの投票を4回続けて落とすと、ほかの投票はどうなるか（答えは[教材17](../hands-on/README.md)）
 - 段階5: 投票を1万個作り、`See.top(:memory)`（[tools](../tools/README.md)）で様子を見る
 - 段階6: `VoteStore`のほうを落とすと、票はどうなるか
 - 段階7: 画面を1000個にしたとき、`handle_call`の中で知らせてよいか
