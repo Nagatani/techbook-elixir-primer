@@ -11,7 +11,7 @@
 | `appendix.js` | `appendix:list`、`appendix:renumber` | 付録の一覧を出す。登録表の並びを変えたあとに、本文・付録・演習・docsの「付録X」を書き換える |
 | `check-claude-md-compliance.js` | `check:compliance` | CLAUDE.mdの表記ルール（リストのコロン、太字の見出し的使用など）への違反を検出する |
 | `check-elixir-samples.js` | `check:elixir` | `sample-code/`・`appendix/`・`exercises/` の Elixir ファイルの構文と整形（1行73桁）を検査する。整形は `fix:elixir` で直す |
-| `check-listings.js` | `check:listings` | 原稿のサンプルコードを`sample-code/`のファイルと照合し、実行して、載せた結果と比べる |
+| `check-listings.js` | `check:listings` | 原稿のサンプルコードを`sample-code/`のファイルと照合し、実行して（ElixirとJava）、載せた結果と比べる |
 | `check-research.js` | `check:research` | `docs/research/` のElixirコードを実行し、エラーなく終わるかを確かめる。`exercises/drills/` のドリルは全問の解答を検証する |
 | `check-projects.js` | `check:projects` | `docs/research/projects/` と `sample-code/` のMixプロジェクトについて、整形、警告、テスト、例のスクリプトを確かめる |
 | `check-code-wrap.js` | `check:code-wrap` | 紙面の幅でコードブロックの行が意図せず折り返さないか検査する |

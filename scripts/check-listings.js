@@ -4,6 +4,7 @@
  *
  * - 「サンプルコードX-Y　ファイル名」の直後のコードは、sample-code/chapterXX/XX-YY/ のファイルと比べる。
  *   ファイル名のあとに「（抜粋）」と書いたものは、ファイルの一部であることを確かめる
+ * - .exs は elixir で、.java は java（25以降）で動かす
  * - 「実行結果：」の直後のブロックは、標準出力と比べる
  * - 「表示される警告：」の直後のブロックは、各行が標準エラー出力に含まれるかを確かめる
  * - 時間、メモリの量、pidは毎回変わるので、数字を除いて比べる
@@ -63,7 +64,7 @@ for (const chapter of fs.readdirSync(path.join(ROOT, 'sample-code')).filter((d) 
   for (const dir of fs.readdirSync(path.join(ROOT, 'sample-code', chapter))) {
     const full = path.join('sample-code', chapter, dir);
     if (!fs.statSync(path.join(ROOT, full)).isDirectory() || fs.existsSync(path.join(ROOT, full, 'mix.exs'))) continue;
-    for (const f of fs.readdirSync(path.join(ROOT, full)).filter((n) => /\.exs?$/.test(n))) {
+    for (const f of fs.readdirSync(path.join(ROOT, full)).filter((n) => /\.(exs?|java)$/.test(n))) {
       if (!seen.has(path.join(full, f))) problems.push(`${full}/${f}: 原稿に載っていない`);
     }
   }
@@ -80,7 +81,7 @@ function run(job) {
     let stdout = '';
     let stderr = '';
     const cwd = path.join(ROOT, path.dirname(job.target));
-    const child = spawn('elixir', [path.basename(job.target)], { cwd, timeout: 60_000 });
+    const child = spawn(job.target.endsWith('.java') ? 'java' : 'elixir', [path.basename(job.target)], { cwd, timeout: 60_000 });
     child.stdout.on('data', (d) => (stdout += d));
     child.stderr.on('data', (d) => (stderr += d));
     child.on('error', (e) => { problems.push(`${job.where}: ${e.message}`); resolve(); });
@@ -100,7 +101,7 @@ function run(job) {
 }
 
 (async () => {
-  const queue = jobs.filter((j) => j.target.endsWith('.exs') && !inMixProject(j.target) && fs.existsSync(path.join(ROOT, j.target)));
+  const queue = jobs.filter((j) => /\.(exs|java)$/.test(j.target) && !inMixProject(j.target) && fs.existsSync(path.join(ROOT, j.target)));
   const total = queue.length;
   const workers = Array.from({ length: Math.max(2, Math.floor(os.cpus().length / 2)) }, async () => {
     while (queue.length) await run(queue.shift());
