@@ -15,7 +15,7 @@
  *   allChapters  全章から案内する付録（よくあるエラーなど）。相互参照ガイドの章ごとの一覧には出さず、本文の案内の検査から外す
  */
 const APPENDICES = [
-  { slug: 'environment-setup', title: '開発環境の構築', volume: 'both', chapters: [1] },
+  { slug: 'environment-setup', title: '開発環境の構築', volume: 'both', chapters: [1, 2] },
   { slug: 'language-comparison', title: '他言語との対応表', volume: 'both', chapters: [1, 3, 4, 5, 6, 7, 8] },
   { slug: 'common-errors', title: 'Elixirのよくあるエラーと対処法', volume: 'both', chapters: [], allChapters: true },
 ].map((a, i) => ({ ...a, letter: String.fromCharCode(65 + i), file: `appendix-${a.slug}.md`, dir: `appendix/${a.slug}` }));

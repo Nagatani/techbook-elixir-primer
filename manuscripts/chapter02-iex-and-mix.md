@@ -6,35 +6,262 @@
 - Mixでプロジェクトを作り、コンパイルとテストを実行できる
 - コードの整形と依存関係の追加の流れを説明できる
 
+## 毎日、どんな手順で書いているのか
+
+新しい言語では、文法より先に、道具の使い方で手が止まりがちです。
+どこで試し、どこに保存し、どう確かめるのでしょうか。
+
+Elixirの開発は、3つの動きの繰り返しです。
+
+1. IExで、小さな式を試す
+2. わかったことを、Mixプロジェクトの関数にまとめる
+3. テストを実行して確かめる
+
+必要な道具は、Elixirと一緒にインストールされています。
+ビルドツールやテストのライブラリを選ぶところから始めなくて済みます。
+
 ## IExで式を試す
 
-対話環境のIExで式を評価し、`h`でドキュメントを、`i`で値の詳細を調べます。
-エディターとIExを行き来しながら書く進め方を身に付けます。
+ターミナルで`iex`と入力すると、対話環境のIExが起動します。
+式を入力すると、すぐに結果が返ります。
+
+```
+iex(1)> String.length("投票")
+2
+iex(2)> v() * 10
+20
+```
+
+`v()`は、直前の結果を取り出す関数です。
+終了するときは、`Ctrl`+`C`を2回押します。
+
+知らない関数は、`h`で調べます。ブラウザーを開く必要はありません。
+
+```
+iex(3)> h String.trim/1
+
+                                def trim(string)
+
+  @spec trim(t()) :: t()
+
+Returns a string where all leading and trailing Unicode whitespaces have been
+removed.
+
+## Examples
+
+    iex> String.trim("\n  abc\n  ")
+    "abc"
+```
+
+値の種類がわからないときは、`i`を使います。
+
+```
+iex(4)> i :open
+Term
+  :open
+Data type
+  Atom
+Reference modules
+  Atom
+Implemented protocols
+  IEx.Info, Inspect, JSON.Encoder, List.Chars, String.Chars
+```
+
+`Reference modules`は、その値を扱う関数が入っているモジュールです。
+次に`h Atom`と打てば、できることがわかります。
+モジュール名のあとに`.`まで入力して`Tab`キーを押すと、関数の一覧も出ます。
+
+### 入力が終わらなくなったら
+
+かっこや`end`を閉じ忘れると、IExは続きを待ち、何を打っても結果が出なくなります。
+行の先頭から`#iex:break`と入力すると、書きかけの式を捨てて戻れます。
 
 ## スクリプトとモジュール
 
-1回だけ動かす`.exs`と、コンパイルして使う`.ex`の違いを確かめます。
-`defmodule`で最初のモジュールを書き、IExから呼び出します。
+試した式は、ファイルに残します。Elixirのファイルには、2つの種類があります。
+
+| 拡張子 | 使い方 | 主な用途 |
+|---|---|---|
+| `.exs` | `elixir ファイル名`で、その場で実行する | 小さな道具、設定、テスト |
+| `.ex` | コンパイルして、結果をファイルに保存する | アプリケーションの本体 |
+
+どちらも同じ言語で、`.exs`もメモリのなかでコンパイルされてから動きます。
+違いは、コンパイルの結果をファイルに残すかどうかです。
+
+次のスクリプトは、モジュールを1つ定義して呼び出します。
+
+<span class="listing-number">**サンプルコード2-1**　greeting.exs</span>
+
+```elixir
+defmodule Greeting do
+  def hello(name), do: "こんにちは、#{name}さん"
+end
+
+IO.puts(Greeting.hello("花子"))
+```
+
+実行結果：
+
+```
+こんにちは、花子さん
+```
+
+関数は、必ずモジュールのなかに書きます。
+Javaと違い、モジュール名とファイル名をそろえる決まりはなく、1つのファイルに複数のモジュールを置けます。
+本体のコードでは、慣習として1ファイルに1モジュールとし、`QuickPoll.Poll`なら`lib/quick_poll/poll.ex`に置きます。
+
+IExで`c "greeting.exs"`と打つと、ファイルを読み込み、`Greeting.hello("太郎")`のように続きを試せます。
+
+本書のサンプルコードの多くは、1つの`.exs`で動く形にしています。章ごとのしくみに集中するためです。
 
 ## Mixプロジェクトの構成
 
-`mix new`が作るファイルを1つずつ読み、`mix.exs`、`lib/`、`test/`の役割を確認します。
-npmやMaven、pipなど、読者が知っている道具との対応も示します。
+複数のファイルで作るときは、Mixを使います。
+Mixは、プロジェクトの作成、コンパイル、テスト、ライブラリの取得を受け持つ道具です。
+
+```bash
+mix new quick_poll
+cd quick_poll
+```
+
+作られるファイルの役割は、次のとおりです。
+
+| ファイル | 役割 | Mavenでの対応 |
+|---|---|---|
+| `mix.exs` | プロジェクトの設定と依存関係 | `pom.xml` |
+| `lib/` | 本体のコード | `src/main/java` |
+| `test/` | テスト | `src/test/java` |
+| `.formatter.exs` | 整形の設定 | 標準では、ない |
+
+npmなら、`mix.exs`は`package.json`にあたります。
+設定ファイルも、Elixirのコードで書かれています。
+
+<span class="listing-number">**サンプルコード2-2**　quick_poll/mix.exs（抜粋）</span>
+
+```elixir
+  def project do
+    [
+      app: :quick_poll,
+      version: "0.1.0",
+      elixir: "~> 1.20",
+      start_permanent: Mix.env() == :prod,
+      deps: deps()
+    ]
+  end
+```
+
+`elixir: "~> 1.20"`は、1.20以上、2.0未満で動くという指定です。
+ライブラリを使うときは、`deps`のなかに名前とバージョンを書き、`mix deps.get`で取得します。
+実際に決まったバージョンは`mix.lock`に記録されます。このファイルもGitに入れると、誰の環境でも同じバージョンになります。
+外部のライブラリは、第16章から使います。
+
+プロジェクトの関数を試すときは、`iex -S mix`で起動します。
+コードを直したら、IExのなかで`recompile()`と打てば、起動し直さずに新しいコードで試せます。
+
+ElixirとErlang/OTPのバージョンをプロジェクトごとにそろえる方法は、付録A「開発環境の構築」にまとめています<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/appendix/environment-setup/`</span>。
 
 ## 整形・テスト・ドキュメントの流れ
 
-`mix format`と`mix test`を最初から習慣にします。
-ドキュメントに書いた例をそのままテストにするdoctestもここで使い始めます。
+コードを書いたら、次の2つを実行します。
+
+```bash
+mix format
+mix test
+```
+
+`mix format`は、コードを決まった形に書き直します。
+改行や空白の流儀は、ほとんど選べません。そのおかげで、チームで書き方を議論せずに済みます。
+
+`mix test`は、`test/`にある`_test.exs`で終わるファイルを実行します。
+
+もう1つ、Elixirらしい習慣があります。
+関数の説明に書いた例を、そのままテストにする**doctest**です。次の節で使ってみましょう。
 
 ## QuickPollを育てる
 
-この章では、QuickPollを次の段階まで進めます。
+`mix new`が作った`lib/quick_poll.ex`を、投票の結果を表示する関数に書き換えます。
 
-- `mix new quick_poll`でプロジェクトを作り、最初のdoctestを通す
+<span class="listing-number">**サンプルコード2-2**　quick_poll/lib/quick_poll.ex</span>
+
+```elixir
+defmodule QuickPoll do
+  @moduledoc """
+  みんなで選ぶための投票アプリ。
+  """
+
+  @doc """
+  得票数を、画面に出す文字列にする。
+
+  ## Examples
+
+      iex> QuickPoll.label("寿司", 3)
+      "寿司: 3票"
+
+      iex> QuickPoll.label("カレー", 0)
+      "カレー: まだ票がありません"
+
+  """
+  def label(option, 0), do: "#{option}: まだ票がありません"
+  def label(option, votes), do: "#{option}: #{votes}票"
+end
+```
+
+`label`の行が2つあるのは、書き間違いではありません。
+票が`0`のときと、それ以外のときを分けています。くわしくは第4章で説明します。
+
+`@doc`のなかの`iex>`で始まる行が、使い方の例です。その下に、期待する結果を書きます。
+テストのほうは、`doctest QuickPoll`の1行で、これらの例をすべて確かめます。
+
+<span class="listing-number">**サンプルコード2-2**　quick_poll/test/quick_poll_test.exs</span>
+
+```elixir
+defmodule QuickPollTest do
+  use ExUnit.Case
+  doctest QuickPoll
+
+  test "選択肢の名前と票数を並べる" do
+    assert QuickPoll.label("そば", 12) == "そば: 12票"
+  end
+end
+```
+
+`mix test`を実行すると、doctestが2件、テストが1件成功します。
+
+```
+Result: 3 passed (2 doctests, 1 test)
+```
+
+例の結果をわざと`"寿司: 3"`に変えると、次のように失敗します。
+
+```
+  1) doctest QuickPoll.label/2 (1) (QuickPollTest)
+     test/quick_poll_test.exs:3
+     Doctest failed
+     doctest:
+       iex> QuickPoll.label("寿司", 3)
+       "寿司: 3"
+     code:  QuickPoll.label("寿司", 3) === "寿司: 3"
+     left:  "寿司: 3票"
+     right: "寿司: 3"
+```
+
+`left`が実際の値、`right`が例に書いた値です。
+関数だけを直して説明を直し忘れても、テストが教えてくれます。
+
+doctestは、使い方を示す例に向いています。
+細かい条件をすべて並べると、説明として読みにくくなります。そちらは、`test/`に普通のテストとして書きましょう。
+
+第3章から第13章までは、しくみを1つずつ`.exs`で確かめます。
+QuickPollも、しばらくは1ファイルのまま育て、第12章でMixプロジェクトに組み立てます。
 
 ## 本章のまとめ
 
 本章では、IExで試し、Mixでまとめ、テストで確かめる開発の流れを学びました。
+
+- 知らない関数は`h`、値の種類は`i`で調べる
+- その場で動かすなら`.exs`、本体のコードは`.ex`に書く
+- 保存したら`mix format`、続けて`mix test`を実行する
+- 使い方の例は、doctestで正しさを保つ
 
 ## 章末演習
 
