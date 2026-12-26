@@ -10,6 +10,7 @@
 
 ### D
 - **Dialyzer** - 第15章
+- **doctest** - 第2章
 - **DynamicSupervisor** - 第12章
 
 ### E
