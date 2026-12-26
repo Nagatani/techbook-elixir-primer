@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * sample-code/・appendix/・exercises/ 配下の Elixir ファイル（.ex / .exs）を検査する。
+ * sample-code/・appendix/・exercises/・docs/research/ 配下の Elixir ファイル（.ex / .exs）を検査する。
  * 実行はせず、構文と整形（リポジトリ直下の .formatter.exs。1行73桁）だけを確かめる。
  *
  * 起動が遅くならないように、elixir は1回だけ起動してすべてのファイルを渡す。
@@ -10,7 +10,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const TARGET_DIRS = ['sample-code', 'appendix', 'exercises'];
+const TARGET_DIRS = ['sample-code', 'appendix', 'exercises', 'docs/research'];
 const SKIP_DIRS = ['deps', '_build', 'node_modules', '.git', '.elixir_ls'];
 
 function walk(dir, out = []) {
