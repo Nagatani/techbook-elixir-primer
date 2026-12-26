@@ -6,37 +6,344 @@
 - `with`で成功の流れを読みやすく書ける
 - 戻り値で返す失敗と、プロセスを終わらせる失敗を区別できる
 
+## 例外を捕まえずに、どう失敗を扱うのか
+
+失敗には、2つの種類があります。
+
+- 起こると予想できて、利用者や呼び出し側が対応できるもの。入力の誤り、締め切り後の投票など
+- 起こるはずがなく、起きたら前提が崩れているもの。プログラムの誤りや、壊れたデータなど
+
+例外を中心にした言語では、どちらにも`try`と`catch`を使いがちです。
+Elixirでは、前者は戻り値で返し、後者は処理を止めます。
+本章では、この2つを書き分けます。
+
 ## 成功と失敗を戻り値で表す
 
-起こりうる失敗をタプルで返し、呼び出し側にパターンマッチで扱わせます。
-`File.read/1`と`File.read!/1`のように、`!`の有無が示す約束も確認します。
+失敗しうる関数は、成功なら`{:ok, 値}`、失敗なら`{:error, 理由}`を返します。
+これは言語の機能ではなく、標準ライブラリから外部のライブラリまで守られている約束です。
+
+<span class="listing-number">**サンプルコード7-1**　file_read.exs</span>
+
+```elixir
+case File.read("settings.txt") do
+  {:ok, text} -> IO.puts("読めた: #{text}")
+  {:error, :enoent} -> IO.puts("設定がないので、既定の値を使う")
+  {:error, reason} -> IO.puts("読めない: #{reason}")
+end
+
+# ! の付いた版は、失敗すると例外を投げる
+try do
+  File.read!("settings.txt")
+rescue
+  e in File.Error -> IO.puts("例外: #{e.reason}")
+end
+```
+
+実行結果：
+
+```
+設定がないので、既定の値を使う
+例外: enoent
+```
+
+`File.read/1`の中身を使うには、`{:ok, text}`と形を合わせなければなりません。
+失敗する場合があることを、呼び出す側は見落としにくくなります。
+理由は、`:enoent`（ファイルがない）のようなアトムなので、理由ごとに対応を変えられます。
+
+`!`の付いた`File.read!/1`は、中身をそのまま返し、失敗すると例外を投げます。
+次のように選びます。
+
+- なくても続けられるなら、`!`のないほうを使い、`case`で分ける
+- ないと先へ進めないなら、`!`の付いたほうを使い、そこで止める
+
+自分で関数を作るときも、この約束に合わせます。
+失敗を`nil`や`-1`で返すと、理由が伝わらず、確認を忘れたまま先へ進んでしまいます。
 
 例外処理との対応は、付録B「他言語との対応表」にもまとめています<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/appendix/language-comparison/`</span>。
 
 ## withで成功の流れをつなぐ
 
-`case`の入れ子を`with`で平らにします。
-`else`が膨らんだときは、失敗の形をそろえる関数を挟みます。
+名前と年齢の行を読み取ります。確認が3段階あるので、`case`だけで書くと入れ子になります。
+
+<span class="listing-number">**サンプルコード7-2**　nested_case.exs</span>
+
+```elixir
+defmodule Entry do
+  def parse(line) do
+    case String.split(line, ",") do
+      [name, text] ->
+        case Integer.parse(text) do
+          {age, ""} ->
+            if age in 0..120,
+              do: {:ok, {name, age}},
+              else: {:error, :out_of_range}
+
+          _ ->
+            {:error, :not_a_number}
+        end
+
+      _ ->
+        {:error, :bad_format}
+    end
+  end
+end
+
+for line <- ["花子,20", "花子", "太郎,二十", "次郎,999"] do
+  IO.inspect(Entry.parse(line))
+end
+```
+
+実行結果：
+
+```
+{:ok, {"花子", 20}}
+{:error, :bad_format}
+{:error, :not_a_number}
+{:error, :out_of_range}
+```
+
+どの失敗がどの確認に対応するのかを、かっこの対応を追って読まなければなりません。
+`with`を使うと、成功の流れだけを縦に並べられます。
+
+<span class="listing-number">**サンプルコード7-3**　with.exs</span>
+
+```elixir
+defmodule Entry do
+  def parse(line) do
+    with {:ok, name, text} <- split(line),
+         {:ok, age} <- to_integer(text),
+         :ok <- check_range(age) do
+      {:ok, {name, age}}
+    end
+  end
+
+  # 失敗の形を、{:error, 理由} にそろえる小さな関数
+  defp split(line) do
+    case String.split(line, ",") do
+      [name, text] -> {:ok, name, text}
+      _ -> {:error, :bad_format}
+    end
+  end
+
+  defp to_integer(text) do
+    case Integer.parse(text) do
+      {number, ""} -> {:ok, number}
+      _ -> {:error, :not_a_number}
+    end
+  end
+
+  defp check_range(age) when age in 0..120, do: :ok
+  defp check_range(_age), do: {:error, :out_of_range}
+end
+
+for line <- ["花子,20", "花子", "太郎,二十", "次郎,999"] do
+  IO.inspect(Entry.parse(line))
+end
+```
+
+実行結果：
+
+```
+{:ok, {"花子", 20}}
+{:error, :bad_format}
+{:error, :not_a_number}
+{:error, :out_of_range}
+```
+
+`with`は、`<-`の左のパターンに合う間、上から順に進みます。
+全部合えば`do`のなかを実行し、途中で合わなければ、合わなかった値をそのまま返します。
+だから、2行目で失敗すると、`{:error, :not_a_number}`が`parse/1`の戻り値になります。
+
+`with`には`else`を付けて、失敗を場合分けすることもできます。
+しかし、`else`に節がいくつも並ぶと、どの段階で失敗した値なのかがわからなくなります。
+例のように、各段階を小さな関数にして、失敗の形を`{:error, 理由}`にそろえましょう。`else`は、たいてい要らなくなります。
+
+第4章のパイプ演算子と迷ったら、失敗するかどうかで選びます。
+必ず成功する変換は`|>`、途中でやめることがある流れは`with`です。
 
 ## 例外を使う場面
 
-`raise`と`rescue`の書き方を示したうえで、使う場面を絞ります。
-後片付けのための`after`にも触れます。
+Elixirにも例外はあります。`raise`で投げ、`rescue`で捕まえます。
+
+<span class="listing-number">**サンプルコード7-4**　exceptions.exs</span>
+
+```elixir
+defmodule Settings do
+  # 起動時に必ず要る値。なければ、続けても意味がない
+  def fetch!(settings, key) do
+    case Map.fetch(settings, key) do
+      {:ok, value} -> value
+      :error -> raise ArgumentError, "設定 #{key} がありません"
+    end
+  end
+end
+
+IO.puts(Settings.fetch!(%{port: 4000}, :port))
+
+try do
+  Settings.fetch!(%{port: 4000}, :host)
+rescue
+  e in ArgumentError -> IO.puts("捕まえた: #{e.message}")
+after
+  IO.puts("後片付け")
+end
+```
+
+実行結果：
+
+```
+4000
+捕まえた: 設定 host がありません
+後片付け
+```
+
+使う場面は限られます。
+
+- `raise`は、続けても意味がない場合に使う。起動時に必要な設定がない場合など
+- `rescue`は、例外を投げる外部のライブラリを、`{:error, 理由}`に変換する境界で使う
+- `after`は、開いたファイルを閉じるような、後片付けに使う
+
+締め切り後の投票のような、日常的に起こることには使いません。
+例外を捕まえてログに書き、何もなかったように続けるコードも避けます。前提が崩れたまま動き続けて、原因から離れた場所で問題が起きるからです。
+
+`after`にも限界があります。プロセスが外から強制終了されると、`after`は実行されません。
+確実な後片付けは、第3部で、ほかのプロセスに見張らせて実現します。
 
 ## 想定外は落とすという選択
 
-想定できない状態を無理に取り繕わず、プロセスを終わらせる「let it crash」の考え方を紹介します。
-安心して落とせる理由は、第3部で実際に動かして確かめます。
+では、起こるはずのない状態を見つけたら、どうするのでしょうか。
+答えは、無理に続けず、プロセスごと終わらせることです。
+
+<span class="listing-number">**サンプルコード7-5**　let_it_crash.exs</span>
+
+```elixir
+Logger.configure(level: :none)
+parent = self()
+
+# 票の数が負になるという、ありえない状態を見つけたら止まる
+{pid, ref} =
+  spawn_monitor(fn ->
+    votes = -1
+    true = votes >= 0
+    send(parent, :saved)
+  end)
+
+receive do
+  {:DOWN, ^ref, :process, ^pid, {reason, _stack}} ->
+    IO.inspect(reason, label: "止まった理由")
+end
+
+receive do
+  :saved -> IO.puts("おかしな値が保存された")
+after
+  0 -> IO.puts("おかしな値は保存されていない")
+end
+
+IO.puts("このプロセスは動き続けている")
+```
+
+実行結果：
+
+```
+止まった理由: {:badmatch, false}
+おかしな値は保存されていない
+このプロセスは動き続けている
+```
+
+`spawn_monitor/1`は、新しいプロセスを起動し、その終わりを知らせてもらう関数です。
+`true = votes >= 0`は、「票の数は0以上のはずだ」という前提を書いた行です。前提が崩れたので、プロセスはそこで止まり、おかしな値は保存されませんでした。
+見ていた側のプロセスは、影響を受けずに動き続けています。
+
+この考え方を、**let it crash**（落ちるままにする）と呼びます。
+エラー処理を怠けることではありません。予想できる失敗は、これまでどおり値で返します。
+予想できない失敗についてだけ、壊れた状態で続けるのをやめ、正しい初期状態からはじめ直すのです。
+
+安心して落とせるのは、次の3つがそろっているからです。
+
+- プロセスはメモリを分けているので、壊れた状態がほかに広がらない
+- 終わったことが、見張っているプロセスに伝わる
+- 監視役が、新しいプロセスを起動し直す
+
+第1章の`restart.exs`では、3つ目を体験しました。しくみは第3部で作ります。
+なお、データベースの停止のように、起動し直しても直らない原因もあります。落とせば何でも解決するわけではありません。
 
 ## QuickPollを育てる
 
-この章では、QuickPollを次の段階まで進めます。
+第6章で残っていた問題を、エラーの値で直します。
 
-- 存在しない選択肢や締め切り後の投票を、エラーの値で返す
+<span class="listing-number">**サンプルコード7-6**　poll.exs</span>
+
+```elixir
+defmodule Poll do
+  @enforce_keys [:title, :options]
+  defstruct [:title, :options, status: :open, votes: %{}]
+
+  def new(title, options) when length(options) >= 2 do
+    {:ok, %Poll{title: title, options: options}}
+  end
+
+  def new(_title, _options), do: {:error, :too_few_options}
+
+  def vote(%Poll{status: :closed}, _voter, _option) do
+    {:error, :closed}
+  end
+
+  def vote(%Poll{} = poll, voter, option) do
+    if option in poll.options do
+      {:ok, %{poll | votes: Map.put(poll.votes, voter, option)}}
+    else
+      {:error, :unknown_option}
+    end
+  end
+
+  def close(%Poll{} = poll), do: %{poll | status: :closed}
+
+  # 0票の選択肢も含めて、票の多い順に並べる
+  def results(%Poll{} = poll) do
+    counts = poll.votes |> Map.values() |> Enum.frequencies()
+
+    poll.options
+    |> Enum.map(&{&1, Map.get(counts, &1, 0)})
+    |> Enum.sort_by(&elem(&1, 1), :desc)
+  end
+end
+
+with {:ok, poll} <- Poll.new("昼食", ["カレー", "寿司"]),
+     {:ok, poll} <- Poll.vote(poll, "花子", "寿司") do
+  IO.inspect(Poll.results(poll))
+  IO.inspect(Poll.vote(poll, "太郎", "ピザ"))
+  IO.inspect(Poll.vote(Poll.close(poll), "太郎", "寿司"))
+end
+
+IO.inspect(Poll.new("昼食", ["カレー"]))
+```
+
+実行結果：
+
+```
+[{"寿司", 1}, {"カレー", 0}]
+{:error, :unknown_option}
+{:error, :closed}
+{:error, :too_few_options}
+```
+
+`vote/3`は、終了した投票には`{:error, :closed}`、選択肢にない投票先には`{:error, :unknown_option}`を返すようになりました。
+終了しているかどうかは、`if`ではなく、関数の節で分けています。
+
+画面に「この投票は終了しました」と表示するのか、別の言葉にするのかは、この関数では決めません。
+理由をアトムで返しておけば、あとで作る画面が、それぞれの見せ方を選べます。
+
+これで、プロセスもデータベースも使わない、QuickPollの中心部ができました。
+この構造体と関数が、本書の最後まで計算を担当します。
 
 ## 本章のまとめ
 
 本章では、想定できる失敗は戻り値で返し、想定外の失敗では無理に続けない方針を学びました。
+
+- 失敗しうる関数は、`{:ok, 値}`か`{:error, 理由}`を返す
+- 途中でやめることがある流れは、`with`でつなぐ
+- 例外は、続けても意味がない場合に絞る
+- 前提が崩れたら、壊れた状態で続けず、プロセスを終わらせる
 
 ## 章末演習
 

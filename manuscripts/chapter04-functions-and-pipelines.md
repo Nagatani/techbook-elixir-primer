@@ -6,37 +6,292 @@
 - 無名関数とキャプチャ演算子を使える
 - パイプ演算子で処理の流れを表現できる
 
+## メソッドがないと、処理はどこに書くのか
+
+オブジェクト指向では、データとそれを扱うメソッドを、同じクラスに入れます。
+Elixirの値は、メソッドを持ちません。`"寿司".length()`ではなく、`String.length("寿司")`と書きます。
+
+処理は関数に書き、関数はモジュールにまとめます。
+データは、いつも引数として渡します。何を受け取って何を返すかが、呼び出しの場所を見ればわかります。
+本章では、小さな関数を作り、つないで、処理を組み立てます。
+
 ## モジュールと名前付き関数
 
-関数の置き場所としてモジュールを使います。
-引数の数（アリティ）まで含めて1つの関数であること、`def`と`defp`の違いを確認します。
+モジュールは`defmodule`、関数は`def`で定義します。
+
+<span class="listing-number">**サンプルコード4-1**　label.exs</span>
+
+```elixir
+defmodule Label do
+  # 引数が1つの show/1 と、2つの show/2 は、別の関数
+  def show(count), do: show(count, "票")
+  def show(count, unit), do: "#{format(count)}#{unit}"
+
+  # defp は、このモジュールの中からだけ呼べる
+  defp format(count) when count >= 1000 do
+    "#{div(count, 1000)}千"
+  end
+
+  defp format(count), do: "#{count}"
+end
+
+IO.puts(Label.show(12))
+IO.puts(Label.show(3000))
+IO.puts(Label.show(8, "人"))
+```
+
+実行結果：
+
+```
+12票
+3千票
+8人
+```
+
+`return`はありません。最後に計算した式が、戻り値になります。
+
+`show/1`と`show/2`は、名前が同じでも引数の数が違うので、別の関数です。
+引数の数のことを**アリティ**と呼びます。エラーの表示や文書でも、`show/2`のように、いつもアリティまで書かれます。
+
+`defp`で定義した関数は、モジュールの外から呼べません。
+公開する関数を`def`で少なく保ち、手順の細部は`defp`に置きます。
+
+関数の名前の最後には、`?`や`!`を付けられます。
+`?`は真偽値を返す関数、`!`は失敗したときに例外を投げる関数、という約束です。
 
 メソッドや高階関数との対応は、付録B「他言語との対応表」にもまとめています<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/appendix/language-comparison/`</span>。
 
 ## 引数のパターンで分ける
 
-`if`や早期リターンの代わりに、関数の節とガードで場合分けをします。
-上から順に選ばれる規則と、節の順番の決め方も示します。
+前の例の`format/1`は、`def`の行を2つ書いて場合分けをしていました。
+この1つひとつを関数の**節**と呼びます。引数の部分には、第3章のパターンとガードをそのまま書けます。
+
+<span class="listing-number">**サンプルコード4-2**　clauses.exs</span>
+
+```elixir
+defmodule Discount do
+  # 引数の形とガードで、選ばれる節が決まる
+  def price(amount, {:rate, percent}) when percent in 0..100 do
+    amount - div(amount * percent, 100)
+  end
+
+  def price(amount, {:off, yen}) when yen >= amount, do: 0
+  def price(amount, {:off, yen}), do: amount - yen
+  def price(amount, :none), do: amount
+end
+
+IO.puts(Discount.price(1000, {:rate, 20}))
+IO.puts(Discount.price(1000, {:off, 300}))
+IO.puts(Discount.price(1000, {:off, 5000}))
+IO.puts(Discount.price(1000, :none))
+```
+
+実行結果：
+
+```
+800
+700
+0
+1000
+```
+
+割引の種類ごとに、節が分かれています。
+手続き型の言語なら、先頭に`if`を並べて、条件に合えば早めに`return`するところです。
+Elixirでは、「この形の引数なら、こう計算する」という式を並べます。`return`がなくて困る場面の多くは、節に分けると片付きます。
+
+どの節にも合わない引数で呼ぶと、`FunctionClauseError`になります。
+たとえば、`Discount.price(1000, {:rate, 150})`は、0〜100の範囲を外れるので失敗します。おかしな割引率で計算が進むことはありません。
+
+### 節は、狭い条件から順に書く
+
+節は、上から順に試されます。次の例は、500票なのに「人気」になりません。
+
+<span class="listing-number">**サンプルコード4-3**　clause_order.exs</span>
+
+```elixir
+defmodule Order do
+  # 広い条件を先に書いてしまった例
+  def rank(votes) when votes >= 0, do: "参加中"
+  def rank(votes) when votes >= 100, do: "人気"
+end
+
+IO.puts(Order.rank(500))
+```
+
+実行結果：
+
+```
+参加中
+```
+
+`votes >= 0`が先にあるので、2つ目の節には届きません。
+条件の狭い節を上に、広い節を下に置きます。
+
+コンパイラーは、この誤りを警告しませんでした。
+型のうえで決して選ばれない節は見つけますが、数の大小の重なりまでは調べないためです。
+Javaでは、シールインターフェイスを使えば、`switch`の漏れをコンパイルエラーにできます。Elixirに同じ保証はないので、節の順番と漏れは、テストで確かめます。
 
 ## 関数を値として渡す
 
-`fn`と`&`で無名関数を作り、ほかの関数に渡します。
-ストラテジーパターンのクラス階層が、関数1つで済む例と比べます。
+関数も値なので、変数に入れたり、引数として渡したりできます。
+並べ替えの基準を、呼び出す側から渡してみます。
+
+<span class="listing-number">**サンプルコード4-4**　functions_as_values.exs</span>
+
+```elixir
+defmodule Ranking do
+  # 並べ方を、関数として受け取る
+  def sort(results, key), do: Enum.sort_by(results, key)
+end
+
+results = [{"寿司", 12}, {"カレー", 30}, {"ラーメン", 7}]
+
+by_votes = fn {_option, votes} -> votes end
+IO.inspect(Ranking.sort(results, by_votes), label: "票の少ない順")
+
+# & は、短い関数を書くための記法。&1 は1つ目の引数
+IO.inspect(Ranking.sort(results, &elem(&1, 1)), label: "同じ意味")
+IO.inspect(Ranking.sort(results, &(-elem(&1, 1))), label: "多い順")
+
+# 名前の付いた関数を渡すときは、引数の数も書く
+IO.inspect(Enum.map(["寿司", "カレー"], &String.length/1), label: "文字数")
+
+# 変数に入れた関数は、点を付けて呼ぶ
+IO.puts(by_votes.({"そば", 5}))
+```
+
+実行結果：
+
+```
+票の少ない順: [{"ラーメン", 7}, {"寿司", 12}, {"カレー", 30}]
+同じ意味: [{"ラーメン", 7}, {"寿司", 12}, {"カレー", 30}]
+多い順: [{"カレー", 30}, {"寿司", 12}, {"ラーメン", 7}]
+文字数: [2, 3]
+5
+```
+
+`fn ... end`が、名前のない関数（無名関数）です。
+`&elem(&1, 1)`は、`fn result -> elem(result, 1) end`の短い書き方です。
+短くて意味が明らかなときは`&`、名前を付けて説明したいときは`fn`を使うと、読みやすくなります。
+
+変数に入れた関数は、`by_votes.(...)`のように、点を付けて呼びます。
+点がないと、`by_votes`という名前付きの関数を探してしまいます。
+
+差し替えたい処理が1つだけなら、関数を渡せば足ります。
+オブジェクト指向のストラテジーパターンのように、インターフェイスと、それを実装するクラスを用意する必要はありません。
+差し替える処理がいくつもまとまっているときの方法は、第8章で扱います。
 
 ## パイプ演算子で流れを書く
 
-入れ子の呼び出しを`|>`で上から下に読める形へ書き直します。
-第1引数に主役のデータを置く設計の約束も学びます。
+利用者が入力した文字列から、投票の選択肢を取り出します。
+同じ処理を、2通りに書きました。
+
+<span class="listing-number">**サンプルコード4-5**　pipeline.exs</span>
+
+```elixir
+text = "  寿司, カレー ,寿司,, ラーメン "
+
+nested =
+  Enum.uniq(
+    Enum.reject(
+      Enum.map(String.split(text, ","), &String.trim/1),
+      &(&1 == "")
+    )
+  )
+
+piped =
+  text
+  |> String.split(",")
+  |> Enum.map(&String.trim/1)
+  |> Enum.reject(&(&1 == ""))
+  |> Enum.uniq()
+
+IO.inspect(piped)
+IO.inspect(nested == piped, label: "同じ結果")
+```
+
+実行結果：
+
+```
+["寿司", "カレー", "ラーメン"]
+同じ結果: true
+```
+
+入れ子にした書き方は、内側から外側へ、実行の順とは逆に読まなければなりません。
+**パイプ演算子**`|>`は、左の結果を、右の関数の第1引数に渡します。
+文字列を区切り、空白を除いてから、空の項目と重複を捨てる流れが、上から順に読めます。
+
+この書き方が自然に決まるように、Elixirの関数は、主役のデータを第1引数に取ります。
+自分で関数を書くときも、この約束に合わせると、標準ライブラリの関数とつながります。
+
+何でもパイプにする必要はありません。次の場面では、使わないほうが読みやすくなります。
+
+- 関数を1つだけ呼ぶ。`String.trim(text)`で十分である
+- 途中の結果に、名前を付けて説明したい
+- 失敗しうる関数をつなぐ。`{:ok, 値}`が返る場合は、第7章の`with`が向いている
+
+途中の値を見たいときは、`|> IO.inspect(label: "途中")`を間に挟みます。
+`IO.inspect/2`は、表示した値をそのまま返すので、流れを壊しません。`|> dbg()`を最後に付けると、各段階の値をまとめて表示します。
 
 ## QuickPollを育てる
 
-この章では、QuickPollを次の段階まで進めます。
+票を加える処理と、数える処理を、関数にします。
 
-- 票を加える処理と集計を、純粋な関数として書く
+<span class="listing-number">**サンプルコード4-6**　votes.exs</span>
+
+```elixir
+defmodule Votes do
+  # 投票先が選択肢になければ、元の票をそのまま返す
+  def add(votes, options, {_voter, option} = vote) do
+    if option in options, do: [vote | votes], else: votes
+  end
+
+  def count(votes, option) do
+    votes
+    |> Enum.filter(fn {_voter, voted} -> voted == option end)
+    |> length()
+  end
+end
+
+options = ["カレー", "寿司"]
+
+votes =
+  []
+  |> Votes.add(options, {"花子", "寿司"})
+  |> Votes.add(options, {"太郎", "寿司"})
+  |> Votes.add(options, {"次郎", "ピザ"})
+
+IO.puts("寿司: #{Votes.count(votes, "寿司")}票")
+IO.puts("カレー: #{Votes.count(votes, "カレー")}票")
+IO.puts("受け付けた票: #{length(votes)}件")
+```
+
+実行結果：
+
+```
+寿司: 2票
+カレー: 0票
+受け付けた票: 2件
+```
+
+`Votes.add/3`は、票のリストを受け取り、新しいリストを返します。
+何かを書き換えることも、画面に表示することもありません。
+同じ引数で呼べば、いつでも同じ結果になります。このような関数を**純粋な関数**と呼びます。
+
+純粋な関数は、準備も後片付けもなしに試せます。
+QuickPollの決まりは、最後までこの形で書きます。プロセスやデータベースが登場しても、ここは変わりません。
+
+ピザへの票は、受け付けませんでした。けれども、呼び出した側には、断られたことが伝わりません。
+この問題は、第7章で直します。
 
 ## 本章のまとめ
 
 本章では、関数の節、値としての関数、パイプ演算子で変換を組み立てる方法を学びました。
+
+- 関数は、名前とアリティで区別する
+- 場合分けは、節の並びで表す。狭い条件を上に置く
+- 差し替えたい処理が1つなら、関数を渡す
+- 主役のデータを第1引数に置き、`|>`でつなぐ
 
 ## 章末演習
 
