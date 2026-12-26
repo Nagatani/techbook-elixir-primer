@@ -69,6 +69,12 @@ for (const chapter of fs.readdirSync(path.join(ROOT, 'sample-code')).filter((d) 
   }
 }
 
+/** Mixプロジェクトの中のファイルは、単体で動かさない（check-projects.js が mix test で確かめる） */
+function inMixProject(target) {
+  for (let d = path.dirname(target); d !== '.'; d = path.dirname(d)) if (fs.existsSync(path.join(ROOT, d, 'mix.exs'))) return true;
+  return false;
+}
+
 function run(job) {
   return new Promise((resolve) => {
     let stdout = '';
@@ -94,7 +100,7 @@ function run(job) {
 }
 
 (async () => {
-  const queue = jobs.filter((j) => j.target.endsWith('.exs') && fs.existsSync(path.join(ROOT, j.target)));
+  const queue = jobs.filter((j) => j.target.endsWith('.exs') && !inMixProject(j.target) && fs.existsSync(path.join(ROOT, j.target)));
   const total = queue.length;
   const workers = Array.from({ length: Math.max(2, Math.floor(os.cpus().length / 2)) }, async () => {
     while (queue.length) await run(queue.shift());

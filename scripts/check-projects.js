@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * docs/research/projects/ 配下のMixプロジェクトを検査する。
+ * docs/research/projects/ と sample-code/ 配下のMixプロジェクトを検査する。
  * 整形、警告なしのコンパイル、テスト、例のスクリプトの順に行い、プロジェクトどうしは並行に進める。
  */
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-const BASE = path.join(__dirname, '..', 'docs', 'research', 'projects');
+const ROOT = path.join(__dirname, '..');
+const BASE = path.join(ROOT, 'docs', 'research', 'projects');
 const TIMEOUT_MS = 300_000;
 
 // 実際に使うコマンド。どれかが失敗したら、そのプロジェクトの残りは行わない
@@ -37,10 +38,19 @@ function mix(cwd, args) {
   });
 }
 
-async function check(name) {
+/** sample-code/chapterXX/XX-YY/ とその1つ下にある、Mixプロジェクトを探す */
+function sampleProjects() {
+  const base = path.join(ROOT, 'sample-code');
+  const children = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(dir, d.name));
+  const listings = children(base).flatMap(children);
+  return [...listings, ...listings.flatMap(children)].filter((d) => fs.existsSync(path.join(d, 'mix.exs')));
+}
+
+async function check(dir) {
+  const name = path.dirname(dir) === BASE ? path.basename(dir) : path.relative(ROOT, dir);
   let tests = '';
   for (const args of [...COMMON, ...(EXTRA[name] || [])]) {
-    const { ok, output } = await mix(path.join(BASE, name), args);
+    const { ok, output } = await mix(dir, args);
     if (!ok) {
       console.error(`失敗: ${name}: mix ${args.join(' ')}\n${output.trim().split('\n').slice(-40).join('\n')}\n`);
       return false;
@@ -56,9 +66,10 @@ async function check(name) {
   const [a, b] = ['core', 'web'].map((n) => fs.readFileSync(path.join(BASE, n, 'lib/quick_poll/poll.ex'), 'utf8'));
   if (a !== b) console.error('失敗: core と web の lib/quick_poll/poll.ex が違う');
 
-  const names = fs.readdirSync(BASE).filter((n) => fs.existsSync(path.join(BASE, n, 'mix.exs')));
-  const results = await Promise.all(names.map(check));
+  const research = fs.readdirSync(BASE).map((n) => path.join(BASE, n)).filter((d) => fs.existsSync(path.join(d, 'mix.exs')));
+  const dirs = [...research, ...sampleProjects()];
+  const results = await Promise.all(dirs.map(check));
   const ok = a === b && results.every(Boolean);
-  console.log(`Mixプロジェクトの検査: ${ok ? '問題なし' : '問題あり'}（${names.length}件）`);
+  console.log(`Mixプロジェクトの検査: ${ok ? '問題なし' : '問題あり'}（${dirs.length}件）`);
   process.exit(ok ? 0 : 1);
 })();
