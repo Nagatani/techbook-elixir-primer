@@ -1,6 +1,6 @@
 # 動かして理解する：JavaからElixirへ
 
-Javaがわかる人が、Elixirの考え方を自分の手で確かめるための教材です。8題あり、順に進める構成です。Javaのコードは比べて理解するためのもので、書籍には載せません。
+Javaがわかる人が、Elixirの考え方を自分の手で確かめるための教材です。15題あります。1〜8はJavaと比べながら考え方を切り替える題、9〜15はElixirだけでErlang VMの性質と言語の落とし穴を確かめる題です。Javaのコードは比べて理解するためのもので、書籍には載せません。
 
 ## 準備
 
@@ -824,6 +824,595 @@ Javaの感覚では、計算を受け持つサービスクラスを作り、そ�
 - 依頼の数を60に増やし、何が起こるかを見る（ヒント: 返事を待つ時間は、既定では5秒）
 - 自分がJavaで書いたクラスを1つ選び、構造体、モジュール、プロセスのどれに分かれるかを考える
 
+## 9. VMの中をのぞく（9、12章）
+
+### 予想する
+
+生きているプロセスは何個か。メモリの内訳で、いちばん大きいのは何か。
+
+### コード
+
+Elixir（[look_inside_vm.exs](09-look-inside-vm/look_inside_vm.exs)）
+
+```elixir
+mb = fn bytes -> Float.round(bytes / 1_048_576, 1) end
+
+IO.puts("OSのプロセス番号: #{System.pid()}")
+IO.puts("OTP: #{System.otp_release()}")
+IO.puts("動いているスケジューラー: #{System.schedulers_online()}")
+IO.puts("生きているプロセス: #{length(Process.list())}")
+IO.puts("プロセスの上限: #{:erlang.system_info(:process_limit)}")
+IO.puts("アトムの数: #{:erlang.system_info(:atom_count)}")
+IO.puts("アトムの上限: #{:erlang.system_info(:atom_limit)}")
+
+IO.puts("メモリの内訳（MB）")
+
+for kind <- [:total, :processes, :binary, :ets, :atom, :code] do
+  IO.puts("  #{kind}: #{mb.(:erlang.memory(kind))}")
+end
+
+# 1つのプロセスの中を見る
+pid = spawn(fn -> Process.sleep(:infinity) end)
+keys = [:memory, :heap_size, :message_queue_len, :links]
+IO.inspect(Process.info(pid, keys), label: "起動直後のプロセス")
+```
+
+### 実行する
+
+```bash
+elixir 09-look-inside-vm/look_inside_vm.exs
+```
+
+<details><summary>結果</summary>
+
+```
+OSのプロセス番号: 1
+OTP: 29
+動いているスケジューラー: 8
+生きているプロセス: 53
+プロセスの上限: 1048576
+アトムの数: 18248
+アトムの上限: 1048576
+メモリの内訳（MB）
+  total: 53.1
+  processes: 13.9
+  binary: 0.1
+  ets: 0.6
+  atom: 0.5
+  code: 10.2
+起動直後のプロセス: [memory: 2624, heap_size: 233, message_queue_len: 0, links: []]
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+何も作っていないのに、すでに数十個のプロセスが動いています。Elixir自身や標準ライブラリも、プロセスで作られているからです。
+
+OSから見ると、これらは全部で1つのプロセスです。JVMと違い、メモリは「プロセスのヒープ」「バイナリ」「ETS」「アトム」などに分かれて表示されます。メモリが増えたときは、どれが増えたかを見れば、原因を絞れます。
+
+`heap_size`の単位はバイトではなく、ワード（64ビット環境では8バイト）です。この結果はコンテナーの中で動かした例なので、OSのプロセス番号が1になっています。
+
+</details>
+
+### 変えてみる
+
+- `iex`を起動し、`:observer.start()`で同じ情報を画面で見る（環境によっては動かない）
+- プロセスを1万個作ってから、もう一度内訳を表示する
+
+## 10. たまる手紙（10章）
+
+### 予想する
+
+1件に1ミリ秒かかる相手へ1000件送る。`cast`と`call`で、送る側の時間と、相手に残る手紙の数はどうなるか。
+
+### コード
+
+Elixir（[mailbox.exs](10-mailbox/mailbox.exs)）
+
+```elixir
+defmodule SlowLogger do
+  use GenServer
+
+  def start_link, do: GenServer.start_link(__MODULE__, 0)
+  def log_cast(pid, text), do: GenServer.cast(pid, {:log, text})
+  def log_call(pid, text), do: GenServer.call(pid, {:log, text})
+
+  @impl true
+  def init(count), do: {:ok, count}
+
+  @impl true
+  def handle_cast({:log, _text}, count) do
+    # 1件に1ミリ秒かかる処理
+    Process.sleep(1)
+    {:noreply, count + 1}
+  end
+
+  @impl true
+  def handle_call({:log, _text}, _from, count) do
+    Process.sleep(1)
+    {:reply, :ok, count + 1}
+  end
+end
+
+report = fn label, pid, work ->
+  {time, _} = :timer.tc(fn -> Enum.each(1..1000, work) end)
+  info = Process.info(pid, [:message_queue_len, :memory])
+
+  IO.puts("#{label}: 送る側の時間 #{div(time, 1000)}ミリ秒")
+  IO.puts("  たまった手紙 #{info[:message_queue_len]}")
+  IO.puts("  メモリ #{div(info[:memory], 1024)}KB")
+end
+
+{:ok, a} = SlowLogger.start_link()
+report.("cast", a, fn n -> SlowLogger.log_cast(a, "message #{n}") end)
+
+{:ok, b} = SlowLogger.start_link()
+report.("call", b, fn n -> SlowLogger.log_call(b, "message #{n}") end)
+```
+
+### 実行する
+
+```bash
+elixir 10-mailbox/mailbox.exs
+```
+
+<details><summary>結果</summary>
+
+```
+cast: 送る側の時間 0ミリ秒
+  たまった手紙 999
+  メモリ 165KB
+call: 送る側の時間 2099ミリ秒
+  たまった手紙 0
+  メモリ 8KB
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+`cast`は一瞬で終わりますが、仕事が終わったわけではありません。相手のメールボックスに積んだだけです。送る速さが処理の速さを上回り続けると、メモリを使い切るまで伸びます。
+
+`call`は返事を待つので、送る側が相手の速さに合わせられます。Javaでいえば、上限のないキューと、空きを待つキューの違いに近いものです。
+
+</details>
+
+### 変えてみる
+
+- `cast`を10万件に増やし、メモリの使用量を見る
+- 送る側のプロセスを100個に増やし、`call`でも列ができることを確かめる
+
+## 11. 小さな切れ端が、大きな値を残す（9、21章）
+
+### 予想する
+
+1MBのバイナリから64バイトまたは65バイトを切り出し、100個のプロセスで持ち続ける。使用量はどれだけ違うか。
+
+### コード
+
+Elixir（[binary_reference.exs](11-binary-reference/binary_reference.exs)）
+
+```elixir
+defmodule Holder do
+  # 1MBのバイナリの一部だけを覚えるプロセスを100個作る
+  def start_all(keep) do
+    for _ <- 1..100 do
+      spawn(fn ->
+        big = :binary.copy("x", 1_000_000)
+        small = keep.(big)
+        # 使い終わった値を片付けてから待つ
+        :erlang.garbage_collect()
+        wait(small)
+      end)
+    end
+  end
+
+  defp wait(small) do
+    receive do
+      :show -> IO.puts(small)
+    end
+  end
+end
+
+measure = fn label, keep ->
+  before = :erlang.memory(:binary)
+  pids = Holder.start_all(keep)
+  Process.sleep(500)
+  used = :erlang.memory(:binary) - before
+  IO.puts("#{label}: #{div(used, 1000)}KB")
+  Enum.each(pids, &Process.exit(&1, :kill))
+  Process.sleep(200)
+end
+
+measure.("64バイトを切り出す", fn big ->
+  binary_part(big, 0, 64)
+end)
+
+measure.("65バイトを切り出す", fn big ->
+  binary_part(big, 0, 65)
+end)
+
+measure.("65バイトをコピーする", fn big ->
+  big |> binary_part(0, 65) |> :binary.copy()
+end)
+```
+
+### 実行する
+
+```bash
+elixir 11-binary-reference/binary_reference.exs
+```
+
+<details><summary>結果</summary>
+
+```
+64バイトを切り出す: 0KB
+65バイトを切り出す: 100005KB
+65バイトをコピーする: 12KB
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+64バイトまでのバイナリは、プロセスのヒープに置かれます。それより大きい切れ端は、元のバイナリへの参照になります。1バイトの違いで、1MBの全体が100個ぶん残りました。
+
+`:binary.copy/1`を使うと、必要な部分だけの新しいバイナリになり、元の値を片付けられます。ファイルや通信で受け取った大きなデータの一部を、長く持つときに使います。短い時間で使い終わる値には必要ありません。
+
+</details>
+
+### 変えてみる
+
+- `binary_part/3`の代わりに、`<<head::binary-size(65), _::binary>>`のパターンマッチで切り出す
+- `:erlang.garbage_collect()`の行を消すと、結果がどう変わるかを見る
+
+## 12. アトムを作りすぎるとVMが止まる（3、21章）
+
+### 予想する
+
+`--crash`を付けると、上限を超えるまでアトムを作る。`try`で囲んであるので、`rescue`で防げるか。
+
+### コード
+
+Elixir（[atom_limit.exs](12-atom-limit/atom_limit.exs)）
+
+```elixir
+count = fn -> :erlang.system_info(:atom_count) end
+
+before = count.()
+Enum.each(1..10_000, fn n -> String.to_atom("user_#{n}") end)
+:erlang.garbage_collect()
+IO.puts("増えたアトム: #{count.() - before}")
+
+# すでにあるアトムにだけ変換する
+try do
+  String.to_existing_atom("this_atom_does_not_exist_yet")
+rescue
+  e in ArgumentError -> IO.puts("変換しない: #{inspect(e.__struct__)}")
+end
+
+if "--crash" in System.argv() do
+  IO.puts("上限を超えるまでアトムを作ります")
+
+  # try で囲んでも、VMの停止は防げない
+  try do
+    Enum.each(1..2_000_000, fn n -> String.to_atom("x_#{n}") end)
+  rescue
+    _ -> IO.puts("ここには来ない")
+  end
+end
+```
+
+### 実行する
+
+```bash
+elixir 12-atom-limit/atom_limit.exs --crash
+```
+
+`--crash`を付けると、VMを停止させます。止まるのは、このコマンドで起動したVMだけです。作業中のディレクトリに`erl_crash.dump`が残るので、終わったら消して構いません。
+
+<details><summary>結果</summary>
+
+```
+増えたアトム: 10001
+変換しない: ArgumentError
+上限を超えるまでアトムを作ります
+no more index entries in atom_tab (max=1048576)
+
+Crash dump is being written to: erl_crash.dump...done
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+`rescue`には届かず、VM全体が止まりました。ほかのプロセスも、スーパーバイザーも一緒に終わります。
+
+利用者の入力からアトムを作る処理があると、外から止められてしまいます。Javaの文字列の`intern`とは違い、使わなくなったアトムも回収されません。
+
+</details>
+
+### 変えてみる
+
+- `String.to_atom("user_#{n}")`を2回繰り返すと、増える数はどうなるか
+
+## 13. 渡すつもりのない値までコピーされる（9、13章）
+
+### 予想する
+
+どちらの関数も、使うのは名前だけである。プロセスのメモリは同じになるか。
+
+### コード
+
+Elixir（[copy_between_processes.exs](13-copy-between-processes/copy_between_processes.exs)）
+
+```elixir
+size = fn pid ->
+  Process.sleep(200)
+  {:memory, bytes} = Process.info(pid, :memory)
+  "#{div(bytes, 1024)}KB"
+end
+
+wait = fn value ->
+  receive do
+    :show -> IO.inspect(value)
+  end
+end
+
+state = %{name: "QuickPoll", votes: Enum.to_list(1..100_000)}
+
+# 無名関数が state を使うと、state 全体がコピーされる
+whole = spawn(fn -> wait.(state.name) end)
+IO.puts("state を渡す: #{size.(whole)}")
+
+# 先に必要な値だけを取り出す
+name = state.name
+part = spawn(fn -> wait.(name) end)
+IO.puts("name だけを渡す: #{size.(part)}")
+```
+
+### 実行する
+
+```bash
+elixir 13-copy-between-processes/copy_between_processes.exs
+```
+
+<details><summary>結果</summary>
+
+```
+state を渡す: 2486KB
+name だけを渡す: 2KB
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+無名関数は、使っている変数`state`を丸ごと覚えます。`spawn`は、その関数を新しいプロセスにコピーします。`state.name`と書いても、覚えるのは`state`全体です。
+
+Javaのラムダ式は参照を持つだけなので、この負担はありません。Elixirでは、プロセスの境目を越える前に、必要な値だけを取り出します。GenServerの中から`Task`を起動するときに、特に起こりやすい問題です。
+
+</details>
+
+### 変えてみる
+
+- `votes`を、同じ長さの文字列`String.duplicate("x", 100_000)`に変えて比べる（ヒント: 大きなバイナリの扱い）
+
+## 14. 失敗と時間切れの伝わり方（10、13章）
+
+### 予想する
+
+`try`は`Task`の中の失敗を捕まえられるか。100ミリ秒で時間切れになった仕事は、終わるか、取り消されるか。
+
+### コード
+
+Elixir（[failure_propagation.exs](14-failure-propagation/failure_propagation.exs)）
+
+```elixir
+Logger.configure(level: :none)
+
+# 別のプロセスで動かし、最後まで進めたかを確かめる
+run = fn label, work ->
+  {pid, ref} = spawn_monitor(work)
+
+  receive do
+    {:DOWN, ^ref, :process, ^pid, :normal} ->
+      IO.puts("#{label}: 最後まで動いた")
+
+    {:DOWN, ^ref, :process, ^pid, _reason} ->
+      IO.puts("#{label}: 途中で落ちた")
+  end
+end
+
+run.("try で囲んだ Task.async", fn ->
+  try do
+    Task.await(Task.async(fn -> raise "失敗" end))
+  rescue
+    _ -> IO.puts("ここには来ない")
+  end
+end)
+
+run.("Task.Supervisor.async_nolink", fn ->
+  {:ok, sup} = Task.Supervisor.start_link()
+  task = Task.Supervisor.async_nolink(sup, fn -> raise "失敗" end)
+
+  case Task.yield(task, 1000) do
+    {:ok, value} -> IO.inspect(value)
+    {:exit, _reason} -> IO.puts("失敗を値として受け取った")
+    nil -> Task.shutdown(task)
+  end
+end)
+
+defmodule Slow do
+  use GenServer
+
+  @impl true
+  def init(_), do: {:ok, 0}
+
+  @impl true
+  def handle_call(:work, _from, count) do
+    Process.sleep(300)
+    {:reply, :ok, count + 1}
+  end
+
+  def handle_call(:count, _from, count), do: {:reply, count, count}
+end
+
+{:ok, pid} = GenServer.start_link(Slow, nil)
+
+try do
+  GenServer.call(pid, :work, 100)
+catch
+  :exit, {:timeout, _} -> IO.puts("時間切れ")
+end
+
+# 時間切れになっても、頼んだ仕事は取り消されない
+IO.puts("終わった仕事: #{GenServer.call(pid, :count)}")
+```
+
+### 実行する
+
+```bash
+elixir 14-failure-propagation/failure_propagation.exs
+```
+
+<details><summary>結果</summary>
+
+```
+try で囲んだ Task.async: 途中で落ちた
+失敗を値として受け取った
+Task.Supervisor.async_nolink: 最後まで動いた
+時間切れ
+終わった仕事: 1
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+`Task.async`は、呼び出した側とリンクします。タスクが落ちると、`rescue`に関係なく、呼び出した側も落ちます。片方だけが残って中途半端な状態になるのを防ぐための設計です。失敗しても続けたいときは、`Task.Supervisor.async_nolink`を使います。Javaの`Future.get()`が投げる`ExecutionException`とは、考え方が違います。
+
+`GenServer.call`の時間切れは「返事を待つのをやめた」だけです。仕事は最後まで行われ、「終わった仕事」は1になりました。時間切れのあとにやり直すと、投票が2回数えられるかもしれません。
+
+</details>
+
+### 変えてみる
+
+- 時間切れのあとにもう一度`:work`を頼み、仕事が2回行われることを確かめる
+- `Task.await`の代わりに`Task.yield`を使うと、呼び出した側は助かるかを試す
+
+## 15. 言語の落とし穴（3、6章）
+
+### 予想する
+
+右側の値を隠して、1行ずつ予想する。
+
+### コード
+
+Elixir（[language_gotchas.exs](15-language-gotchas/language_gotchas.exs)）
+
+```elixir
+show = fn label, value -> IO.puts("#{label} => #{inspect(value)}") end
+
+# 数と比較
+show.("10 / 2", 10 / 2)
+show.("div(10, 3)", div(10, 3))
+show.("1 == 1.0", 1 == 1.0)
+show.("1 === 1.0", 1 === 1.0)
+show.("nil > 100", Enum.max([nil, 100]))
+
+# 偽になるのは false と nil だけ
+show.("0 は真か", if(0, do: "真", else: "偽"))
+show.("空文字列は真か", if("", do: "真", else: "偽"))
+
+# 日付の比較
+early = ~D[2026-02-01]
+late = ~D[2026-01-31]
+show.("構造としての比較", Enum.max([early, late]))
+show.("日付としての比較", Enum.max([early, late], Date))
+
+# 文字列と文字リスト
+show.("[72, 105]", [72, 105])
+show.("同じ値か", [72, 105] == ~c"Hi")
+show.("byte_size", byte_size("投票"))
+show.("String.length", String.length("投票"))
+
+# マップの空パターンは、どのマップにも合う
+result =
+  case %{id: 1} do
+    %{} -> "合う"
+  end
+
+show.("%{} と %{id: 1}", result)
+
+# 無いキーの読み方で、失敗のしかたが変わる
+poll = %{title: "昼食"}
+show.("poll[:titel]", poll[:titel])
+
+try do
+  Map.fetch!(poll, :titel)
+rescue
+  e in KeyError -> show.("Map.fetch!", e.__struct__)
+end
+
+# if の中の束縛は外に出ない
+status = "受付中"
+
+if true do
+  status = "終了"
+  show.("if の中", status)
+end
+
+show.("if の外", status)
+```
+
+### 実行する
+
+```bash
+elixir 15-language-gotchas/language_gotchas.exs
+```
+
+<details><summary>結果</summary>
+
+```
+10 / 2 => 5.0
+div(10, 3) => 3
+1 == 1.0 => true
+1 === 1.0 => false
+nil > 100 => nil
+0 は真か => "真"
+空文字列は真か => "真"
+構造としての比較 => ~D[2026-01-31]
+日付としての比較 => ~D[2026-02-01]
+[72, 105] => ~c"Hi"
+同じ値か => true
+byte_size => 6
+String.length => 2
+%{} と %{id: 1} => "合う"
+poll[:titel] => nil
+Map.fetch! => KeyError
+if の中 => "終了"
+if の外 => "受付中"
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+- `nil`は、どの数よりも大きいと判定される。違う型どうしの比較にも順番が決まっていて、エラーにならない
+- 日付を普通に比べると、構造体の中身の順（ここでは`day`）で決まる。`Date`を渡すと、日付として比べる
+- `[72, 105]`は、表示のされ方が違うだけで、整数のリストのまま
+- `poll[:titel]`は打ち間違いに気づけない。必ずあるキーは`poll.title`や`Map.fetch!/2`で読む
+- `if`の中の束縛は、外に出ない。`status = if ... do ... end`のように、結果を受け取る
+
+</details>
+
+### 変えてみる
+
+- `if`の結果を`status`に束縛し、外でも「終了」になるように直す
+- `Enum.sort`で日付を並べ、`Enum.sort(dates, Date)`と比べる
+
 ## 理解の確認
 
 次の問いに自分の言葉で答えられれば、フェーズ2に進む準備ができています。答えにくかった番号は、本でも丁寧な説明が必要な箇所です。
@@ -835,3 +1424,6 @@ Javaの感覚では、計算を受け持つサービスクラスを作り、そ�
 5. 仮想スレッドがあるJavaと比べ、Erlang VMは何が違うか
 6. 再起動したプロセスは、どの状態から始まるか。それはなぜ役に立つか
 7. クラスをGenServerに置き換えてはいけないのは、どんなときか
+8. `cast`だけで作ったシステムに負荷が集中すると、何が起こるか
+9. 監視ツリーがあっても防げない停止には、どんなものがあるか
+10. `call`が時間切れになったあと、同じ依頼を送り直してよいのはどんなときか
