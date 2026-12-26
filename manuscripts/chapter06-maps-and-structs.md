@@ -365,6 +365,65 @@ Elixirのコードでは、`Poll.vote(...)`の戻り値を受け取り忘れる�
 残っている問題もあります。`Poll.vote(poll, "次郎", "ピザ")`と書くと、選択肢にない票が入ってしまいます。
 終了した投票にも、まだ投票できます。
 
+## つまずきやすいところ
+
+構造体はマップの一種ですが、同じように扱おうとすると、うまくいかない場面があります。
+
+<span class="listing-number">**サンプルコード6-7**　struct_mistakes.exs</span>
+
+```elixir
+defmodule Poll do
+  defstruct [:title, status: :open]
+end
+
+defmodule Demo do
+  def run(poll) do
+    # Map.put は、構造体にないキーでも足してしまう
+    broken = Map.put(poll, :titel, "夕食")
+    IO.inspect(Map.has_key?(broken, :titel), label: "余計なキー")
+    IO.inspect(broken.title, label: "本来の題名")
+
+    # | を使う更新なら、打ち間違いに気づける
+    try do
+      %{poll | titel: "夕食"}
+    rescue
+      e in KeyError -> IO.inspect(e.key, label: "ないキー")
+    end
+
+    # 角かっこは、構造体には使えない
+    try do
+      poll[:title]
+    rescue
+      e in UndefinedFunctionError ->
+        IO.puts("呼ぼうとした関数: #{e.function}/#{e.arity}")
+    end
+  end
+end
+
+Demo.run(struct(Poll, title: "昼食"))
+```
+
+実行結果：
+
+```
+余計なキー: true
+本来の題名: "昼食"
+ないキー: :titel
+呼ぼうとした関数: fetch/2
+```
+
+1つ目は、エラーにならないので、特に気を付けたい例です。
+`Map.put/3`は、相手が構造体でも、知らないキーを足してしまいます。題名を変えたつもりが、`:titel`という余計なキーが増えただけで、本来の題名は変わっていません。
+
+2つ目のように`%{poll | titel: ...}`と書けば、その場で`KeyError`になります。
+構造体の更新には`|`を使う、と決めておけば、この間違いは防げます。
+
+3つ目の`poll[:title]`は、マップなら動く書き方です。
+構造体に使うと、`fetch/2`という、書いた覚えのない関数がないと言われます。
+角かっこは、内側でその型の`fetch/2`を呼んでいますが、構造体には、はじめは用意されていません。
+
+このエラーに出会ったら、`fetch/2`を自分で作るのではなく、`poll.title`に書き換えてください。構造体のキーは必ずあるので、点で読むほうが適しています。
+
 ## 本章のまとめ
 
 本章では、マップと構造体でデータの形を決め、関数で変換する設計を学びました。

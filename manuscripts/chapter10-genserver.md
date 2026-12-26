@@ -205,7 +205,17 @@ void main() throws Exception {
 | 途中で例外が起きたとき | スレッドは続き、`count`はそのときの値のまま残る | プロセスごと終わり、監視役に任せられる（第11章） |
 | 中の様子を調べる | 自分で用意する | 共通の道具で、状態やたまった依頼を調べられる |
 
-最後の行は、IExで試せます。
+### Erlangの部品を使っている
+
+`GenServer`は、Erlangの`gen_server`という部品を、Elixirから使いやすく包んだものです。
+そのため、エラーの表示には`gen_server.erl`というファイル名がよく出てきます。自分のコードを呼び出している、土台の側の行です。
+
+`handle_call/3`などの名前や、`{:reply, ...}`という戻り値の形も、`gen_server`が決めたものです。
+Erlangの文書やコードに同じ名前が出てきたら、いま学んだことが、そのまま通じます。第22章で、両方を並べて読みます。
+
+### 動いているサーバーの状態を見る
+
+先ほどの表の最後の行は、IExで試せます。
 `:sys.get_state(pid)`と打つと、動いているGenServerの状態が表示されます。開発中に調べるためのもので、プログラムから使うものではありません。
 
 ## 自分から動くサーバー
@@ -582,6 +592,97 @@ IO.inspect(PollServer.results(pid), label: "結果")
 
 最後の1つが、次の章の主題です。
 
+## つまずきやすいところ
+
+### コールバックの戻り値は、誰に渡しているのか
+
+**コールバック**という言葉から、「処理が終わったときに、結果を受け取る関数」を思い浮かべた人もいるでしょう。JavaScriptでは、よくそう使います。
+GenServerでは、向きが反対です。「決められたときに、GenServerから呼び出してもらう関数」を指します。
+
+呼び出したのはGenServerなので、戻り値を受け取るのも、依頼した人ではなくGenServerです。
+
+<figure>
+<img src="images/diagrams/chapter10-call-flow.svg" alt="頼む側のプロセスがGenServer.callで依頼を送ると、サーバーのプロセスで動くGenServerの共通部分が受け取り、自分の書いたhandle_callを呼ぶ。handle_callは返事と次の状態を共通部分に返し、共通部分が返事だけを頼んだ側に送る">
+<figcaption>1回のcallで行き来するもの</figcaption>
+</figure>
+
+`{:reply, 返事, 次の状態}`は、GenServerへの指示書だと考えてください。
+「この返事を依頼した人に送り、この状態を次の依頼まで持っていてください」という意味です。依頼した人に届くのは、2番目の値だけです。
+
+指示を間違えると、何が起こるでしょうか。
+
+<span class="listing-number">**サンプルコード10-8**　return_values.exs</span>
+
+```elixir
+Logger.configure(level: :none)
+
+defmodule Desk do
+  use GenServer
+
+  def start, do: GenServer.start(__MODULE__, 0)
+
+  @impl true
+  def init(count), do: {:ok, count}
+
+  # 正しい形。返事と、次の状態を、GenServerに伝える
+  @impl true
+  def handle_call(:good, _from, count), do: {:reply, :ok, count + 1}
+
+  # 返事だけを返してしまった
+  def handle_call(:only_reply, _from, _count), do: :ok
+
+  # 「返事はしない」と伝えてしまった
+  def handle_call(:no_reply, _from, count), do: {:noreply, count}
+end
+
+ask = fn request ->
+  {:ok, pid} = Desk.start()
+
+  try do
+    GenServer.call(pid, request, 100)
+  catch
+    :exit, {reason, _call} -> {:caller_exit, reason}
+  end
+  |> IO.inspect(label: inspect(request))
+
+  IO.puts("  サーバーは生きているか: #{Process.alive?(pid)}")
+end
+
+ask.(:good)
+ask.(:only_reply)
+ask.(:no_reply)
+```
+
+実行結果：
+
+```
+:good: :ok
+  サーバーは生きているか: true
+:only_reply: {:caller_exit, {:bad_return_value, :ok}}
+  サーバーは生きているか: false
+:no_reply: {:caller_exit, :timeout}
+  サーバーは生きているか: true
+```
+
+`GenServer.start/2`は、呼び出した側とリンクしない起動のしかたです。サーバーが落ちたあとも調べられるように使いました。
+
+`:only_reply`では、普通の関数のつもりで、返事の`:ok`だけを返しました。
+GenServerには、次の状態がわかりません。`:bad_return_value`（戻り値の形が正しくない）という理由で、サーバーが落ちました。
+理由の後ろにある`:ok`が、実際に返してしまった値です。
+
+`:no_reply`では、`{:noreply, count}`を返しました。
+「返事はしない」という正しい指示なので、サーバーは動き続けています。困るのは、頼んだ側です。来ない返事を待ち続け、時間切れになりました。
+あとから`GenServer.reply/2`で返事をするつもりがなければ、`handle_call/3`では`:reply`を使います。
+
+うまく動かないときは、次の順に確かめてください。
+
+| 症状 | 確かめること |
+|---|---|
+| `:bad_return_value`で落ちる | すべての分岐が、`{:reply, ...}`の形で終わっているか |
+| いつも時間切れになる | `:noreply`を返していないか。途中で時間のかかる処理をしていないか |
+| 状態が変わらない | 新しい値を作っただけで、戻り値に元の状態を書いていないか |
+| `FunctionClauseError`で落ちる | 送った依頼の形と、受け取る節のパターンが同じか |
+
 ## 本章のまとめ
 
 本章では、状態を持つプロセスの定番であるGenServerを学びました。
@@ -591,6 +692,7 @@ IO.inspect(PollServer.results(pid), label: "結果")
 - 時間切れになっても、頼んだ仕事は取り消されない
 - 計算は純粋な関数に置き、GenServerは状態の受け渡しに徹する
 - 状態の共有や失敗の隔離が要らなければ、プロセスにせず関数で書く
+- コールバックの戻り値は、依頼した人ではなく、GenServerへの指示である
 
 ## 章末演習
 

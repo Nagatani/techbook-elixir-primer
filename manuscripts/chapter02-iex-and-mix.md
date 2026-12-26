@@ -302,6 +302,82 @@ doctestは、使い方を示す例に向いています。
 第3章から第13章までは、しくみを1つずつ`.exs`で確かめます。
 QuickPollも、しばらくは1ファイルのまま育て、第12章でMixプロジェクトに組み立てます。
 
+## つまずきやすいところ
+
+どの言語でも、はじめのうちは、エラーを直すことに多くの時間を使います。
+関数型の言語Haskellの授業を調べた研究があります。学生の誤りの大半は、わずか3種類のエラー表示に集まっていました。しかも、その表示の意味は、よく理解されていなかったそうです<span class="footnote">V. Tirronenほか「Understanding beginners' mistakes with Haskell」（2015年）`https://doi.org/10.1017/S0956796815000179`</span>。
+先に読み方を覚えておくと、この先のどの章でも役に立ちます。
+
+### 見る場所は、3つだけ
+
+`String.length`を、`String.lenght`と打ち間違えたスクリプトを動かしてみます。
+
+```
+** (UndefinedFunctionError) function String.lenght/1 is undefined or private. Did you mean:
+
+    * length/1
+
+    (elixir 1.20.5) String.lenght("昼食")
+    typo.exs:3: Report.show/1
+    typo.exs:7: (file)
+```
+
+全部を読む必要はありません。次の順に見ます。
+
+1. **1行目のかっこのなか**が、エラーの種類。ここでは、「そういう名前の関数はない」という`UndefinedFunctionError`
+2. **その後ろの文**が、くわしい説明。`Did you mean:`（もしかして）の下に、近い名前の候補が出ることもある
+3. **下に並ぶ行のうち、自分のファイル名があるいちばん上の行**が、直す場所。ここでは`typo.exs`の3行目
+
+下に並ぶ行は、呼び出しの履歴です。Javaのスタックトレースと同じで、上ほど新しい呼び出しです。
+かっこのなかに`elixir`や`stdlib`とある行は、標準ライブラリの内側なので、読み飛ばして構いません。
+
+### 動く前のエラーと、動いてからのエラー
+
+エラーには、コンパイルの段階で見つかるものと、動かしてはじめて起こるものがあります。
+変数名を打ち間違えると、プログラムは1行も動かないうちに止まります。
+
+```
+    error: undefined variable "titel"
+    │
+  2 │ IO.puts(titel)
+    │         ^^^^^
+    │
+    └─ undef.exs:2:9
+```
+
+`^^^^^`が、問題の場所を指しています。`2:9`は、2行目の9文字目という意味です。
+
+少しわかりにくいのが、`end`を書き忘れたときです。
+
+```
+** (TokenMissingError) token missing on noend.exs:6:18:
+    error: missing terminator: end
+    │
+  1 │ defmodule Report do
+    │                  └ unclosed delimiter
+ ...
+  6 │ Report.show("昼食")
+    │                  └ missing closing delimiter (expected "end")
+```
+
+ファイルの最後の行が指されていますが、間違いはそこにはありません。最後まで探しても`end`が足りなかった、と言っているだけです。
+`unclosed delimiter`が指す1行目の`do`から順に、対応する`end`があるかを確かめます。
+先に`mix format`を実行できるくらいの短い単位で書き進めると、足りない場所を探す範囲が狭くなります。
+
+### 最初の数週間で、よく出会うもの
+
+いまは眺めるだけで構いません。出会ったときに、この表に戻ってきてください。
+
+| 種類 | 意味 | まず疑うこと |
+|---|---|---|
+| `UndefinedFunctionError` | その関数がない | 名前の打ち間違い、引数の数、`defp`になっていないか |
+| `MatchError` | `=`の左右の形が合わない（第3章） | 右側に`{:error, ...}`が来ていないか |
+| `FunctionClauseError` | どの節にも合わない（第4章） | 渡した値が`nil`になっていないか |
+| `KeyError` | そのキーがない（第6章） | キーの打ち間違い、文字列のキーとの取り違え |
+| `Protocol.UndefinedError` | その型には使えない処理（第8章） | リストのつもりの値が、別の型になっていないか |
+
+それぞれの原因と直し方は、付録C「Elixirのよくあるエラーと対処法」にまとめています<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/appendix/common-errors/`</span>。
+
 ## 本章のまとめ
 
 本章では、IExで試し、Mixでまとめ、テストで確かめる開発の流れを学びました。
@@ -310,6 +386,7 @@ QuickPollも、しばらくは1ファイルのまま育て、第12章でMixプ�
 - その場で動かすなら`.exs`、本体のコードは`.ex`に書く
 - 保存したら`mix format`、続けて`mix test`を実行する
 - 使い方の例は、doctestで正しさを保つ
+- エラーは、種類、説明、自分のファイルの行の順に見る
 
 ## 章末演習
 

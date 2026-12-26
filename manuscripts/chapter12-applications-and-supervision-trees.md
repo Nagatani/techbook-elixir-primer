@@ -396,6 +396,7 @@ end
 `mix.exs`の`deps`に書いたライブラリも、多くは自分の監視ツリーを持つアプリケーションです。
 `iex -S mix`や`mix run`で起動すると、Mixが依存関係の順にすべてを起動し、最後に自分のアプリケーションを起動します。
 1つのErlang VMのなかで、いくつものアプリケーションが並んで動いているわけです。
+標準ライブラリも例外ではありません。エラーの表示に`(stdlib 8.1.3)`や`(elixir 1.20.5)`と出るのは、その行のコードが、どのアプリケーションのものかを示しています。
 
 ライブラリを追加しただけで、裏側でプロセスが動き始めることがあるのは、このためです。
 
@@ -651,6 +652,85 @@ Observerの画面を開くには、画面の部品を含めてインストール
 
 プロセスをダブルクリックすると、いまの状態や、リンクしている相手まで読めます。
 プログラムを止めず、ログの行も足さずに、動いている中身をのぞけるのは、すべてがプロセスとメッセージでできているからです。
+
+## つまずきやすいところ
+
+### 監視ツリーの外に、プロセスを残さない
+
+サーバーのなかから、別のプロセスを自分で起動したくなることがあります。
+そのサーバーが終わったあと、起動した相手がどうなるかを確かめます。
+
+<span class="listing-number">**サンプルコード12-6**　orphan.exs</span>
+
+```elixir
+defmodule Helper do
+  use Agent
+
+  def start_link(name), do: Agent.start_link(fn -> 0 end, name: name)
+  def start(name), do: Agent.start(fn -> 0 end, name: name)
+end
+
+defmodule Poll do
+  use GenServer
+
+  def start_link(_), do: GenServer.start_link(__MODULE__, nil)
+
+  # 監視役を通さずに、別のプロセスを起動している
+  @impl true
+  def init(_), do: Helper.start(:orphan)
+end
+
+defmodule Tree do
+  use Supervisor
+
+  def start_link(_), do: Supervisor.start_link(__MODULE__, nil)
+
+  @impl true
+  def init(_) do
+    Supervisor.init([{Helper, :child}], strategy: :one_for_one)
+  end
+end
+
+left? = fn name -> Process.whereis(name) != nil end
+
+{:ok, poll} = Poll.start_link(nil)
+GenServer.stop(poll)
+IO.inspect(left?.(:orphan), label: "サーバーが自分で起動した相手が残るか")
+
+{:ok, tree} = Tree.start_link(nil)
+Supervisor.stop(tree)
+IO.inspect(left?.(:child), label: "監視役の子が残るか")
+```
+
+実行結果：
+
+```
+サーバーが自分で起動した相手が残るか: true
+監視役の子が残るか: false
+```
+
+`Poll`が`init/1`で起動した相手は、`Poll`が終わったあとも残りました。
+見張る人も、止める人もいません。この状態で`Poll`を起動し直すと、同じ名前のプロセスがすでにいるので、起動に失敗します。
+
+`start_link`にすれば解決しそうですが、十分ではありません。
+第11章で見たとおり、リンクの相手は、正常に終わったときには一緒に終わりません。相手が残ったり、反対に、小さな失敗で親まで落ちたりします。
+
+プロセスを起動する仕事は、スーパーバイザーに任せます。
+
+| 起動したいもの | 使うもの |
+|---|---|
+| はじめから決まっている | `Supervisor`の子として並べる |
+| 動いている間に増える | `DynamicSupervisor.start_child/2` |
+| 1回で終わる仕事 | `Task.Supervisor`（第13章） |
+
+### 起動したことと、準備ができたことは違う
+
+`handle_continue/2`に時間のかかる準備を回すと、`init/1`はすぐに終わります。
+そのため、次の子が起動した時点では、前の子の準備がまだ終わっていないことがあります。
+
+「先に並べたから、もう使えるはずだ」と考えると、たまにしか起こらない不具合になります。
+準備の途中で依頼が来たら、待ってもらうのか、`{:error, :not_ready}`を返すのかを、受け付ける側で決めておきましょう。
+なお、`handle_continue/2`は、届いているほかのメッセージより先に実行されます。同じサーバーへの依頼なら、準備が終わってから処理されます。
 
 ## 本章のまとめ
 

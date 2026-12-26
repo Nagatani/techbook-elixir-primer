@@ -1,0 +1,10 @@
+sequenceDiagram
+  participant C as 頼む側
+  participant G as GenServerの共通部分
+  participant H as 自分で書いたコールバック
+  Note over G,H: サーバーのプロセス
+  C->>G: GenServer.call(pid, 依頼)
+  G->>H: handle_call(依頼, 相手, 状態)
+  H-->>G: {#58;reply, 返事, 次の状態}
+  G-->>C: 返事
+  Note over G: 次の状態を持って待つ

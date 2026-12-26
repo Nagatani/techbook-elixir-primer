@@ -543,6 +543,70 @@ IO.inspect(PollServer.vote("太郎", "寿司"), label: "投票できるか")
 ログの出力は、実行結果を見やすくするために止めています。
 冒頭の`Logger.configure(level: :none)`を消して実行し、落ちたときにどんな記録が残るかも見てください。何を受け取って、どこで落ちたかが、細かく書かれています。
 
+## つまずきやすいところ
+
+### 起動に失敗したときの、長いエラーを読む
+
+監視ツリーが起動しないと、かっこが何重にもなったエラーが出ます。
+設定ファイルがないと起動できないサーバーで、読み方を練習しましょう。
+
+<span class="listing-number">**サンプルコード11-7**　start_failure.exs</span>
+
+```elixir
+Logger.configure(level: :none)
+
+# 起動に失敗したときに、このスクリプトまで終わるのを防ぐ
+Process.flag(:trap_exit, true)
+
+defmodule Settings do
+  use GenServer
+
+  def start_link(path), do: GenServer.start_link(__MODULE__, path)
+
+  @impl true
+  def init(path) do
+    case File.read(path) do
+      {:ok, text} -> {:ok, text}
+      {:error, reason} -> {:stop, {:cannot_read, path, reason}}
+    end
+  end
+end
+
+children = [{Settings, "poll.conf"}]
+result = Supervisor.start_link(children, strategy: :one_for_one)
+IO.inspect(result)
+```
+
+実行結果：
+
+```
+{:error,
+ {:shutdown,
+  {:failed_to_start_child, Settings, {:cannot_read, "poll.conf", :enoent}}}}
+```
+
+`init/1`から`{:stop, 理由}`を返すと、「準備ができないので、起動をやめる」という意味になります。
+
+表示された値は、外側から内側へ、次のように読みます。
+
+1. `{:error, ...}`: 起動に失敗した
+2. `:shutdown`: スーパーバイザーは、自分も終わることにした
+3. `:failed_to_start_child, Settings`: 起動できなかったのは、`Settings`という子
+4. `{:cannot_read, "poll.conf", :enoent}`: その子が挙げた理由。`poll.conf`というファイルがない
+
+外側の2つは、どんな失敗でもほとんど同じです。知りたいことは、いちばん内側にあります。
+監視ツリーが深くなると、`:failed_to_start_child`が何度も現れます。最後に出てくるものまで、まっすぐ進んでください。
+
+この形は、土台にあるErlangの`supervisor`が決めたものです。Elixirの`Supervisor`は、それを使いやすく包んでいます。Erlangで書かれた監視ツリーも、同じ順に読めます。
+
+### スーパーバイザーに、仕事をさせない
+
+「子を見張っているのだから、子への仕事の割り振りも任せよう」と考えたくなります。
+しかし、スーパーバイザーには、起動と停止と見張りだけをさせます。`init/1`の戻り値の形もGenServerとは違うので、1つのモジュールで両方を兼ねることはできません。
+
+仕事をするプロセスには、複雑な計算があり、落ちる可能性があります。見張る側まで一緒に落ちては、立て直す人がいなくなります。
+仕事の割り振りが必要なら、そのためのGenServerを、子の1つとして並べてください。
+
 ## 本章のまとめ
 
 本章では、プロセスが落ちることを前提に、立ち直るしくみを組み立てました。

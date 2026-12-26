@@ -419,6 +419,65 @@ Elixirのほうは、票を数え、組にして並べ替えるという、変�
 
 `Tally.results/2`も純粋な関数です。票が3件でも3万件でも、書き方は変わりません。
 
+## つまずきやすいところ
+
+`Enum.reduce/3`は、`Enum`のなかで、最初に戸惑いやすい関数です。
+途中の値を表示しながら、1回ずつ追ってみましょう。
+
+<span class="listing-number">**サンプルコード5-8**　reduce_steps.exs</span>
+
+```elixir
+votes = [12, 30, 7]
+
+total =
+  Enum.reduce(votes, 0, fn n, acc ->
+    next = acc + n
+    IO.puts("n=#{n}、acc=#{acc} → 次のacc=#{next}")
+    # 最後の式の値が、次の回の acc になる
+    next
+  end)
+
+IO.puts("結果: #{total}")
+
+# 条件に合わない回に何を返すかを、忘れやすい
+forgot = fn n, acc -> if n >= 10, do: acc + n end
+IO.inspect(Enum.reduce(votes, 0, forgot), label: "elseなし")
+
+kept = fn n, acc -> if n >= 10, do: acc + n, else: acc end
+IO.inspect(Enum.reduce(votes, 0, kept), label: "elseあり")
+```
+
+実行結果：
+
+```
+n=12、acc=0 → 次のacc=12
+n=30、acc=12 → 次のacc=42
+n=7、acc=42 → 次のacc=49
+結果: 49
+elseなし: nil
+elseあり: 42
+```
+
+Javaの`for`文と、次のように対応しています。
+
+| `for`文 | `Enum.reduce/3` |
+|---|---|
+| `int total = 0;` | 2番目の引数`0` |
+| ループのなかの`total` | 関数の引数`acc` |
+| `total = total + n;` | 関数の最後の式の値 |
+| ループを抜けたあとの`total` | `reduce`の戻り値 |
+
+見落としやすいのは、3行目です。
+関数の最後の式の値が、そのまま次の回の`acc`になります。**何を返すか**が、書き換える代わりになっているわけです。
+
+「elseなし」の例では、`7`のときに条件が合わず、`if`が`nil`を返しました。
+足し算をしなかっただけのつもりが、それまでの合計まで`nil`に置き換わっています。
+もし`nil`のあとにもう1つ大きい数があれば、`nil + n`になり、`ArithmeticError`で止まります。
+条件に合わない回でも、「それまでの値をそのまま返す」と書かなければなりません。
+
+`reduce`の動きがわからなくなったら、この例のように、`IO.puts/1`を挟んで`acc`の移り変わりを見てください。
+表示の行は、最後の式にしないように注意します。`IO.puts/1`が返すのは`:ok`なので、それが次の`acc`になってしまいます。
+
 ## 本章のまとめ
 
 本章では、再帰でリストをたどるしくみと、`Enum`・`for`・`Stream`の使い分けを学びました。
