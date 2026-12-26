@@ -41,4 +41,5 @@ Elixirの構文を覚えるだけなら、それほど時間はかかりませ�
 つまずきやすいエラーの対処法は、付録C「Elixirのよくあるエラーと対処法」にあります<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/appendix/common-errors/`</span>。
 
 各章の末尾では、GitHubリポジトリに置いた演習課題へ案内しています。
+第3章からは、空欄を埋めて自動で採点する基礎ドリルも使えます<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/exercises/drills/`</span>。
 実際に手を動かしてコードを書くことで、理解を定着させましょう。
