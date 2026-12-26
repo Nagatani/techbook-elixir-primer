@@ -1,0 +1,7 @@
+# 要るものだけを送る。手元の .env やデータベースが混ざらない
+*
+!mix.exs
+!mix.lock
+!config
+!lib
+!priv
