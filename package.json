@@ -22,6 +22,7 @@
     "check:diagrams": "node scripts/diagram-size.js",
     "check:elixir": "node scripts/check-elixir-samples.js",
     "fix:elixir": "mix format",
+    "check:research": "node scripts/check-research.js",
     "check:local": "sh scripts/check-local.sh",
     "check:code-wrap": "node scripts/check-code-wrap.js",
     "check:structure": "node scripts/check-structure.js",

@@ -6,6 +6,7 @@
 |---|---|
 | [hands-on/README.md](hands-on/README.md) | **最初に読むもの。** コードを動かして理解する教材（15題。1〜8はJavaとの比較、9〜15はVMと言語の落とし穴） |
 | [java-to-elixir.md](java-to-elixir.md) | 文献から集めた「切り替えが必要な考え方」と、章への対応 |
+| [drills/README.md](drills/README.md) | 穴埋め式の基礎ドリル（12組、217問）。自動で採点する |
 | [vm-guide.md](vm-guide.md) | Erlang VMの構造と、ほかの実行環境から来た人が気をつけること |
 | [pitfalls.md](pitfalls.md) | つまずきやすい点の一覧（重要度と章つき）と、本への組み込み案 |
 | [sources.md](sources.md) | 文献の一覧。内容、対象バージョン、ライセンス、使い方 |

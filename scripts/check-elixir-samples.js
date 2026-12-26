@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const TARGET_DIRS = ['sample-code', 'appendix', 'exercises', 'docs/research'];
-const SKIP_DIRS = ['deps', '_build', 'node_modules', '.git', '.elixir_ls'];
+const SKIP_DIRS = ['deps', '_build', 'node_modules', '.git', '.elixir_ls', 'work'];
 
 function walk(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
