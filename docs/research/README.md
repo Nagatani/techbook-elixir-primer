@@ -8,7 +8,7 @@
 | [java-to-elixir.md](java-to-elixir.md) | 文献から集めた「切り替えが必要な考え方」と、章への対応 |
 | [drills/README.md](../../exercises/drills/README.md) | 穴埋め式の基礎ドリル（12組、217問）。自動で採点する |
 | [quickpoll/README.md](quickpoll/README.md) | 本書の題材を、純粋な関数から監視ツリーと通知まで7段階で育てるコード |
-| [projects/README.md](projects/README.md) | QuickPollのMixプロジェクト2つ（OTPだけの本体と、Phoenix版）。2章、12章、14章、16〜21章の材料。[マクロの実演](macros)も含む |
+| [projects/README.md](projects/README.md) | QuickPollのMixプロジェクト2つ（OTPだけの本体と、`sample-code/quick_poll/`に移したPhoenix版）。2章、12章、14章、16〜21章の材料。[マクロの実演](macros)も含む |
 | [tools/README.md](tools/README.md) | メッセージの流れ、監視ツリー、混んでいるプロセスを表示する道具 |
 | [errors/README.md](errors/README.md) | エラー図鑑。実際に起こした41件の表示と、読み方、直し方 |
 | [erlang/README.md](erlang/README.md) | Erlangのコード、エラー、文書の読み方 |
@@ -32,9 +32,7 @@
 
 1. フェーズ1（この資料）: 情報収集。著者が手を動かして内容を確かめる
 2. フェーズ2: 確かめた内容をもとに、組み込む解説と章ごとの分量を決める（[草案](phase2/README.md)を作成済み）
-3. フェーズ3: 原稿、サンプルコード、付録Bに組み込む
-
-原稿（`manuscripts/`）は、フェーズ1では変更していません。
+3. フェーズ3: 原稿、サンプルコード、付録Bに組み込む（21章までの原稿に反映済み）
 
 ## フェーズ1でわかったこと
 
@@ -46,7 +44,7 @@
 ## 決まった方針（2026-12-26）
 
 - **比較対象はJava 25とする。** 古いJavaと比べて、Elixirを不当によく見せない。レコード、シールインターフェイス、`switch`のパターンマッチ、仮想スレッドは、読者が使えるものとして扱う。構造化並行性はJava 25ではプレビュー機能なので、触れるときはそう書く
-- **書籍に載せるコードは、基本的にElixirとErlangだけにする。** Javaとの違いは、文章と表で説明する。`hands-on/`のJavaのコードは、著者が確かめるための資料で、書籍には載せない
+- **書籍に載せるコードはElixirとErlangを主役にし、比べるための短いJavaのコードを添える。** 当初は載せない方針だったが、執筆中に変更した。`hands-on/`のJavaのコードは、著者が確かめるための資料で、書籍には載せない
 
 ## フェーズ2で行うこと
 

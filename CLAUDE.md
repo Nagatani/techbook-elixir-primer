@@ -17,6 +17,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
 
 - `manuscripts/`: Book manuscripts (`cover.md`, `table-of-contents.md`, `preface.md`, `chapterXX-*.md`, `appendix-*.md`, `cross-reference-guide.md`, `glossary.md`, `colophon.md`)
 - `sample-code/chapterXX/XX-YY/`: Runnable Elixir sample code corresponding to `サンプルコードX-Y`
+- `sample-code/quick_poll/`: 投票アプリQuickPollの完成形（Phoenix、Ecto、LiveView）。第15章以降は、ここから抜粋して読み進める。`examples/`のスクリプトは`mix run --no-start`で動かす
 - `exercises/chapterXX/`: Chapter exercises (`README.md` and starter/solution files)
 - `exercises/drills/`: 読者に配る穴埋め式の基礎ドリル（`drill.exs` と `answers/`）
 - `appendix/<slug>/`: Appendix materials registered in `scripts/appendices.js`
