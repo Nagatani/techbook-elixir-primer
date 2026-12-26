@@ -2,39 +2,595 @@
 
 ## 本章の学習目標
 
-- 再帰による状態の保持からGenServerへの流れを説明できる
+- 自作の待ち受けの処理から、GenServerへの流れを説明できる
 - `call`と`cast`を使い分けられる
 - 純粋な関数とプロセスの責務を分けて設計できる
 
+## 変わり続ける状態は、結局どこに置くのか
+
+第9章では、`receive`と再帰で、状態を持つプロセスを作りました。
+カウンター、在庫、投票と、同じような待ち受けの処理を3回書いています。
+
+- メッセージを受け取り、次の状態で自分を呼び直す
+- 目印を付けて依頼し、同じ目印の付いた返事を待つ
+
+題材によって変わるのは、依頼をどう処理するかだけです。
+Erlangの開発者たちも、同じ繰り返しに気付きました。共通部分をまとめ、長い運用で見つかった問題への対策を組み込んだ部品が、**GenServer**です。名前は、汎用のサーバー（generic server）を縮めたものです。
+
+本章では、共通部分を自分で切り出してから、本物のGenServerに置き換えます。
+後半では、GenServerを使わないほうがよい場面も、時間を測って確かめます。
+
 ## サーバーの共通部分を取り出す
 
-第9章のプロセスから、待ち受けの繰り返しと返信の処理を切り出します。
-小さなGenServerを自作してから、本物に置き換えます。
+`MiniServer`に共通部分を、`Counter`にカウンターだけの部分を分けて書きます。
+
+<span class="listing-number">**サンプルコード10-1**　mini_server.exs</span>
+
+```elixir
+defmodule MiniServer do
+  # どんなサーバーにも共通する部分
+  def start(module, arg) do
+    spawn(fn -> loop(module, module.init(arg)) end)
+  end
+
+  def call(pid, request) do
+    ref = make_ref()
+    send(pid, {self(), ref, request})
+
+    receive do
+      {^ref, reply} -> reply
+    end
+  end
+
+  defp loop(module, state) do
+    receive do
+      {from, ref, request} ->
+        {reply, new_state} = module.handle_call(request, state)
+        send(from, {ref, reply})
+        loop(module, new_state)
+    end
+  end
+end
+
+defmodule Counter do
+  # カウンターだけに必要な部分
+  def init(count), do: count
+
+  def handle_call({:add, n}, count), do: {:ok, count + n}
+  def handle_call(:value, count), do: {count, count}
+end
+
+pid = MiniServer.start(Counter, 0)
+MiniServer.call(pid, {:add, 2})
+MiniServer.call(pid, {:add, 3})
+IO.puts("合計: #{MiniServer.call(pid, :value)}")
+```
+
+実行結果：
+
+```
+合計: 5
+```
+
+`MiniServer`には、カウンターのことが何も書かれていません。
+`module.handle_call(request, state)`のところで、`module`に入っている`Counter`の関数を呼び出しています。第8章で見たとおり、モジュール名は値なので、引数として渡せます。
+
+`Counter`からは、`spawn`も`send`も`receive`も消えました。
+残ったのは、依頼と今の状態を受け取り、返事と次の状態を返す関数だけです。引数と戻り値だけで動くので、プロセスを起動しなくても試せます。
+
+処理の流れは`MiniServer`が決め、`Counter`は求められた関数だけを用意する。
+この分担は、第8章のビヘイビアそのものです。GenServerも、同じ形をしています。
 
 ## GenServerの基本形
 
-`init/1`、`handle_call/3`、`handle_cast/2`、`handle_info/2`の役割を確認します。
-利用者向けの関数と、サーバー側のコールバックを1つのモジュールに書く形も身に付けます。
+`MiniServer`を、本物のGenServerに置き換えます。
+
+<span class="listing-number">**サンプルコード10-2**　counter.exs</span>
+
+```elixir
+defmodule Counter do
+  use GenServer
+
+  # 使う側が呼ぶ関数（呼び出した側のプロセスで動く）
+  def start_link(count), do: GenServer.start_link(__MODULE__, count)
+  def add(pid, n), do: GenServer.call(pid, {:add, n})
+  def value(pid), do: GenServer.call(pid, :value)
+
+  # コールバック（サーバーのプロセスで動く）
+  @impl true
+  def init(count), do: {:ok, count}
+
+  @impl true
+  def handle_call({:add, n}, _from, count) do
+    {:reply, :ok, count + n}
+  end
+
+  def handle_call(:value, _from, count) do
+    {:reply, count, count}
+  end
+end
+
+{:ok, pid} = Counter.start_link(0)
+Counter.add(pid, 2)
+Counter.add(pid, 3)
+IO.puts("合計: #{Counter.value(pid)}")
+```
+
+実行結果：
+
+```
+合計: 5
+```
+
+`use GenServer`で、このモジュールがGenServerの約束に従うことを宣言します。
+決められた名前の関数を用意しておくと、GenServerが必要なときに呼び出します。このような関数を**コールバック**と呼びます。
+
+| コールバック | 呼ばれるとき | 主な戻り値 |
+|---|---|---|
+| `init/1` | 起動したとき | `{:ok, 状態}` |
+| `handle_call/3` | `GenServer.call/2`で頼まれたとき | `{:reply, 返事, 次の状態}` |
+| `handle_cast/2` | `GenServer.cast/2`で頼まれたとき | `{:noreply, 次の状態}` |
+| `handle_info/2` | それ以外のメッセージが届いたとき | `{:noreply, 次の状態}` |
+
+どの戻り値にも、次の状態が入っています。
+`{:reply, :ok, count + n}`を返すと、`:ok`が依頼した側に届き、サーバーは`count + n`を持って次の依頼を待ちます。第9章で書いた`loop/1`の呼び出しは、GenServerの内側に隠れました。
+
+`handle_call/3`の2番目の引数は、依頼した側の情報です。あとから返事をするような特別な場面で使います。ここでは使わないので、`_from`としています。
+
+### 1つのモジュールに、2つのプロセスのコードがある
+
+`Counter`のコードは、前半と後半で動く場所が違います。
+
+`Counter.add(pid, 2)`を呼ぶと、`add/2`の中身は、呼び出した側のプロセスで動きます。
+続いて`GenServer.call/2`が依頼を送り、返事が届くまで待ちます。
+`handle_call/3`のほうは、サーバーのプロセスで動きます。
+
+同じファイルに書いてあるので、普通の関数の呼び出しのように見えてしまいます。慣れないうちは、コメントで区切っておくとよいでしょう。
+重い計算を前半に書けば、頼んだ側の時間を使います。後半に書けば、サーバーの時間を使い、ほかの依頼も待たせます。
+
+使う側のコードに`GenServer.call(pid, {:add, 2})`と直接書いても、動きは同じです。
+それでも`add/2`のような関数を用意するのは、メッセージの形をモジュールのなかに隠すためです。
+
+### オブジェクトと、どこが似ていて、どこが違うのか
+
+状態を持ち、公開された関数を通してだけ操作できる。そう聞くと、オブジェクトによく似ています。
+近いのは、専用のスレッドを1本持ったオブジェクトです。
+
+※ここではJavaで表現しますが、処理を1列に並べて実行するしくみのある言語なら、同じように作れます。
+
+<span class="listing-number">**サンプルコード10-2**　CounterService.java</span>
+
+```java
+class CounterService implements AutoCloseable {
+    private int count = 0;
+    // 依頼は1本のスレッドが、届いた順に処理する
+    private final ExecutorService worker =
+        Executors.newSingleThreadExecutor();
+
+    void add(int n) throws Exception {
+        worker.submit(() -> { count += n; }).get();
+    }
+
+    int value() throws Exception {
+        return worker.submit(() -> count).get();
+    }
+
+    public void close() { worker.close(); }
+}
+
+void main() throws Exception {
+    try (var counter = new CounterService()) {
+        counter.add(2);
+        counter.add(3);
+        IO.println("合計: " + counter.value());
+    }
+}
+```
+
+実行結果：
+
+```
+合計: 5
+```
+
+`count`を読み書きするのは、`worker`の1本のスレッドだけです。
+どのスレッドから`add`を呼んでも、処理は順番に行われるので、ロックは要りません。考え方は、GenServerと同じです。
+
+違いは、守り方の強さと、そのあとに用意されているものにあります。
+
+| 比べる点 | 専用のスレッドを持つJavaのクラス | GenServer |
+|---|---|---|
+| 状態を守るもの | 必ず`worker`を通すという、書く人の約束 | メモリが分かれていて、直接は触れない |
+| 渡した値 | 参照を渡すと、あとから書き換えられる | コピーなので、影響を受けない |
+| 途中で例外が起きたとき | スレッドは続き、`count`はそのときの値のまま残る | プロセスごと終わり、監視役に任せられる（第11章） |
+| 中の様子を調べる | 自分で用意する | 共通の道具で、状態やたまった依頼を調べられる |
+
+最後の行は、IExで試せます。
+`:sys.get_state(pid)`と打つと、動いているGenServerの状態が表示されます。開発中に調べるためのもので、プログラムから使うものではありません。
+
+## 自分から動くサーバー
+
+GenServerは、頼まれるのを待つだけではありません。
+自分宛てのメッセージを予約しておけば、時間がたったときに動けます。
+
+<span class="listing-number">**サンプルコード10-3**　reminder.exs</span>
+
+```elixir
+defmodule Reminder do
+  use GenServer
+
+  def start_link(ms), do: GenServer.start_link(__MODULE__, ms)
+  def rest(pid), do: GenServer.cast(pid, :rest)
+
+  @impl true
+  def init(ms) do
+    schedule(ms)
+    {:ok, %{ms: ms, count: 0, resting: false}}
+  end
+
+  # 返事をしない依頼
+  @impl true
+  def handle_cast(:rest, state), do: {:noreply, %{state | resting: true}}
+
+  # GenServerの関数を通さずに届いたメッセージ
+  @impl true
+  def handle_info(:tick, %{resting: true} = state) do
+    IO.puts("休憩中なので、もう知らせない")
+    {:noreply, state}
+  end
+
+  def handle_info(:tick, state) do
+    IO.puts("#{state.count + 1}回目の知らせ")
+    schedule(state.ms)
+    {:noreply, %{state | count: state.count + 1}}
+  end
+
+  defp schedule(ms), do: Process.send_after(self(), :tick, ms)
+end
+
+{:ok, pid} = Reminder.start_link(100)
+Process.sleep(250)
+Reminder.rest(pid)
+Process.sleep(100)
+```
+
+実行結果：
+
+```
+1回目の知らせ
+2回目の知らせ
+休憩中なので、もう知らせない
+```
+
+`Process.send_after(self(), :tick, 100)`は、100ミリ秒後に、自分へ`:tick`を送る予約です。
+`GenServer.call/2`も`cast/2`も通さずに届くメッセージなので、`handle_info/2`が受け取ります。処理の最後に次の予約をするので、繰り返しになります。
+
+`Process.sleep/1`を使って、サーバーのなかで100ミリ秒ずつ眠らせてはいけません。眠っている間、ほかの依頼に答えられなくなります。
+予約する方法なら、待っている間も、`rest/1`のような依頼を受け取れます。
+
+`handle_info/2`には、予想していないメッセージが届くこともあります。
+`handle_info/2`を1つも書いていなければ、届いたメッセージはログに記録されて捨てられます。
+自分で書いたときは、どの節にも合わないメッセージが届くと、サーバーが落ちます。外からのメッセージを受けるサーバーでは、最後に、記録だけして状態を変えない節を置いておきます。
 
 ## callとcastの選び方
 
-返事を待つ`call`を基本にします。
-`cast`では失敗に気付けないこと、`call`の待ち時間は送り手にブレーキをかける役目も持つことを説明します。
+`call`は返事を待ち、`cast`は待ちません。
+`cast`のほうが速く、呼び出す側を待たせないので、つい選びたくなります。
 
-## 純粋な関数を中心に置く
+1件に1ミリ秒かかる記録係に、1,000件を頼んで比べます。
 
-計算は構造体と関数に任せ、GenServerは状態の受け渡しに徹します。
-何でもGenServerにすると直列化の詰まりが生まれることも、実際に測ります。
+<span class="listing-number">**サンプルコード10-4**　mailbox.exs</span>
+
+```elixir
+defmodule SlowLogger do
+  use GenServer
+
+  def start_link, do: GenServer.start_link(__MODULE__, 0)
+  def log_cast(pid, text), do: GenServer.cast(pid, {:log, text})
+  def log_call(pid, text), do: GenServer.call(pid, {:log, text})
+
+  @impl true
+  def init(count), do: {:ok, count}
+
+  @impl true
+  def handle_cast({:log, _text}, count) do
+    # 1件に1ミリ秒かかる処理
+    Process.sleep(1)
+    {:noreply, count + 1}
+  end
+
+  @impl true
+  def handle_call({:log, _text}, _from, count) do
+    Process.sleep(1)
+    {:reply, :ok, count + 1}
+  end
+end
+
+report = fn label, pid, work ->
+  {time, _} = :timer.tc(fn -> Enum.each(1..1000, work) end)
+  info = Process.info(pid, [:message_queue_len, :memory])
+
+  IO.puts("#{label}: 送る側の時間 #{div(time, 1000)}ミリ秒")
+  IO.puts("  たまったメッセージ #{info[:message_queue_len]}通")
+  IO.puts("  メモリ #{div(info[:memory], 1024)}KB")
+end
+
+{:ok, a} = SlowLogger.start_link()
+report.("cast", a, fn n -> SlowLogger.log_cast(a, "message #{n}") end)
+
+{:ok, b} = SlowLogger.start_link()
+report.("call", b, fn n -> SlowLogger.log_call(b, "message #{n}") end)
+```
+
+実行結果：
+
+```
+cast: 送る側の時間 0ミリ秒
+  たまったメッセージ 999通
+  メモリ 165KB
+call: 送る側の時間 2200ミリ秒
+  たまったメッセージ 0通
+  メモリ 8KB
+```
+
+`cast`で頼んだ側は、一瞬で終わりました。しかし、仕事はなくなっていません。
+999通が、サーバーのメールボックスにたまっています。頼むほうが処理より速い状態が続くと、たまる量に限りはなく、いずれメモリを使い切ります。
+
+`call`で頼んだ側は、1件ずつ処理が終わるのを待ちました。
+時間はかかりますが、サーバーにはたまりません。返事を待つことが、頼む側への自然なブレーキになっています。
+
+`cast`には、もう1つ弱点があります。
+相手がいなくても、処理の途中で落ちても、`:ok`が返ります。失敗に気付く方法がありません。
+
+迷ったら`call`を使ってください。
+`cast`が合うのは、なくなっても困らず、頼む回数も限られている依頼です。画面を更新するきっかけや、計測値の記録などが当てはまります。
+締め切りや支払いのように、受け付けたことを確かめたいものは、返事の値が`:ok`だけでも`call`にします。
+
+### 時間切れになっても、仕事は続いている
+
+`GenServer.call/2`が待つのは、5秒までです。それを過ぎると、呼び出した側が落ちます。
+待つ時間は、3番目の引数で変えられます。
+
+<span class="listing-number">**サンプルコード10-5**　timeout.exs</span>
+
+```elixir
+defmodule Kitchen do
+  use GenServer
+
+  def start_link, do: GenServer.start_link(__MODULE__, 0)
+  def count(pid), do: GenServer.call(pid, :count)
+
+  def cook(pid) do
+    # 100ミリ秒だけ待つ。省略すると5秒
+    GenServer.call(pid, :cook, 100)
+  catch
+    :exit, {:timeout, _call} -> {:error, :timeout}
+  end
+
+  @impl true
+  def init(count), do: {:ok, count}
+
+  @impl true
+  def handle_call(:cook, _from, count) do
+    # 300ミリ秒かかる仕事
+    Process.sleep(300)
+    {:reply, :ok, count + 1}
+  end
+
+  def handle_call(:count, _from, count), do: {:reply, count, count}
+end
+
+{:ok, pid} = Kitchen.start_link()
+IO.inspect(Kitchen.cook(pid), label: "注文")
+IO.inspect(Kitchen.count(pid), label: "できた料理")
+```
+
+実行結果：
+
+```
+注文: {:error, :timeout}
+できた料理: 1
+```
+
+100ミリ秒で待つのをやめたので、注文した側の結果は`{:error, :timeout}`です。
+ところが、料理は1つできていました。
+時間切れは、頼んだ側が待つのをやめただけです。依頼は取り消されず、サーバーは最後まで処理します。
+
+「失敗したようだから、もう一度頼もう」と考えると、料理が2つできてしまいます。
+HTTPで外部のサービスを呼ぶときの時間切れと、同じ問題です。やり直す前に結果を確かめるか、2回届いても1回分にする工夫が要ります。
+投票では、同じ人の2回目の票が選び直しになるので、もう一度頼んでも票は増えません。
+
+ここでは動きを見るために`catch`で受け止めましたが、普段は書きません。
+時間切れは、サーバーが詰まっているという知らせです。落として、原因を調べられるようにしておくほうが、隠すよりも安全です。
+
+### 互いに待つと、動けなくなる
+
+`handle_call/3`のなかから、別のGenServerに`call`することもできます。
+ただし、AがBの返事を待ち、同時にBがAの返事を待つと、どちらも進めません。5秒後に、時間切れで落ちます。
+ロックで起こるデッドロックと同じ形です。
+
+自分自身に`call`したときは、GenServerが気付いて、すぐに落とします。
+サーバーのなかで同じ処理を使いたいときは、`call`せずに、共通の関数に分けて呼び出してください。
+
+依頼の向きを一方向にそろえておくと、待ち合いは起こりません。
+「画面が投票に頼む」と決めたら、投票から画面へは、返事を待たないメッセージで知らせます。
+
+## GenServerにする前に
+
+クラスに慣れていると、`Cart`も`PriceCalculator`も`UserService`も、すべてGenServerにしたくなります。
+Elixirを学び始めた人に、特に多い設計の誤りです。何が起こるかを測ってみましょう。
+
+1回に100ミリ秒かかる税込み価格の計算を、10人が同時に頼みます。
+
+<span class="listing-number">**サンプルコード10-6**　price_server.exs</span>
+
+```elixir
+defmodule PriceServer do
+  # オブジェクトのつもりで、計算をGenServerに入れた例
+  use GenServer
+
+  def start_link, do: GenServer.start_link(__MODULE__, nil)
+  def with_tax(pid, price), do: GenServer.call(pid, {:with_tax, price})
+
+  @impl true
+  def init(nil), do: {:ok, nil}
+
+  @impl true
+  def handle_call({:with_tax, price}, _from, state),
+    do: {:reply, Price.with_tax(price), state}
+end
+
+defmodule Price do
+  def with_tax(price) do
+    # 時間のかかる計算の代わり
+    Process.sleep(100)
+    div(price * 110, 100)
+  end
+end
+
+measure = fn label, work ->
+  {time, _} =
+    :timer.tc(fn ->
+      1..10
+      |> Enum.map(fn n -> Task.async(fn -> work.(n * 100) end) end)
+      |> Task.await_many()
+    end)
+
+  IO.puts("#{label}: #{div(time, 1000)}ミリ秒")
+end
+
+{:ok, pid} = PriceServer.start_link()
+measure.("GenServerに依頼", &PriceServer.with_tax(pid, &1))
+measure.("関数を直接呼ぶ", &Price.with_tax/1)
+```
+
+実行結果：
+
+```
+GenServerに依頼: 1011ミリ秒
+関数を直接呼ぶ: 101ミリ秒
+```
+
+GenServerに頼むと、10倍の時間がかかりました。
+1つのプロセスは、依頼を1つずつ処理します。計算に使う状態は何もないのに、全員が1列に並ばされたのです。
+関数を直接呼べば、10人がそれぞれのプロセスで計算するので、列はできません。
+
+オブジェクト指向のクラスは、データと処理をまとめる、コードの整理の単位です。
+Elixirで、コードを整理するのはモジュールです。プロセスは、実行のしかたを決める単位です。
+プロセスを作るのは、次のような性質が必要なときに限りましょう。
+
+- 変わっていく状態を、複数の利用者が共有する
+- 依頼の順番を、1列にそろえたい
+- 失敗を、ほかから切り離したい
+- 待ち時間のある仕事を、同時に進めたい
+
+どれにも当てはまらないなら、関数と構造体で足ります。
+
+### 計算は関数に、受け渡しはGenServerに
+
+GenServerが必要なときも、計算そのものは、普通のモジュールの関数に置きます。
+コールバックに書くのは、次の3つだけにします。
+
+1. 依頼から、必要な値を取り出す
+2. 純粋な関数を呼ぶ
+3. 結果から、返事と次の状態を決める
+
+こうしておくと、難しい条件は、プロセスなしのテストで確かめられます。
+同じ計算を、画面、コマンド、別のサーバーから使い回すこともできます。
+コールバックが20行を超えたら、関数に分けられないかを考えるきっかけにしてください。
 
 ## QuickPollを育てる
 
-この章では、QuickPollを次の段階まで進めます。
+投票1件を、1つのGenServerで動かします。
+計算は、これまでどおり`Poll`に任せます。締め切りの予約も加えました。
 
-- 投票1件を1つのGenServerで動かし、中身は第6章の関数をそのまま使う
+<span class="listing-number">**サンプルコード10-7**　poll_server.exs</span>
+
+```elixir
+Code.require_file("poll.ex", __DIR__)
+
+defmodule PollServer do
+  use GenServer
+
+  def start_link(poll), do: GenServer.start_link(__MODULE__, poll)
+
+  def vote(pid, voter, option),
+    do: GenServer.call(pid, {:vote, voter, option})
+
+  def results(pid), do: GenServer.call(pid, :results)
+  def close_after(pid, ms), do: GenServer.cast(pid, {:close_after, ms})
+
+  @impl true
+  def init(poll), do: {:ok, poll}
+
+  @impl true
+  def handle_call({:vote, voter, option}, _from, poll) do
+    case Poll.vote(poll, voter, option) do
+      {:ok, new_poll} -> {:reply, :ok, new_poll}
+      error -> {:reply, error, poll}
+    end
+  end
+
+  def handle_call(:results, _from, poll) do
+    {:reply, Poll.results(poll), poll}
+  end
+
+  @impl true
+  def handle_cast({:close_after, ms}, poll) do
+    Process.send_after(self(), :close, ms)
+    {:noreply, poll}
+  end
+
+  # 自分で予約したメッセージが届いたら、締め切る
+  @impl true
+  def handle_info(:close, poll), do: {:noreply, Poll.close(poll)}
+end
+
+{:ok, poll} = Poll.new("昼食", ["カレー", "寿司"])
+{:ok, pid} = PollServer.start_link(poll)
+
+IO.inspect(PollServer.vote(pid, "花子", "カレー"), label: "投票")
+PollServer.close_after(pid, 50)
+Process.sleep(100)
+IO.inspect(PollServer.vote(pid, "太郎", "寿司"), label: "締切後の投票")
+IO.inspect(PollServer.results(pid), label: "結果")
+```
+
+実行結果：
+
+```
+投票: :ok
+締切後の投票: {:error, :closed}
+結果: [{"カレー", 1}, {"寿司", 0}]
+```
+
+`handle_call/3`の1つ目の節が、先ほどの3つの手順のとおりになっています。
+依頼から投票者と選択肢を取り出し、`Poll.vote/3`を呼び、結果によって次の状態を決めます。断られたときは、元の`poll`をそのまま持ち続けます。
+
+`close_after/2`は、返事の要らない予約なので`cast`にしました。
+予約した時間がたつと`:close`が届き、投票が締め切られます。その後の太郎の票は、`Poll`が断りました。
+同時に届いた票と締め切りも、メールボックスで1列に並びます。「締め切りの処理の途中に票が入る」という状況は、起こりません。
+
+第9章で挙げた弱点を、見直してみましょう。
+
+| 弱点 | GenServerにした結果 |
+|---|---|
+| 相手が落ちていても、理由がわからない | 相手がいなければ、待たずに終了理由付きで失敗する |
+| 知らない形のメッセージがたまり続ける | `handle_info/2`が取り出し、記録して捨てる |
+| 繰り返しや返事の処理を、毎回書く | GenServerが受け持つ |
+| 落ちたプロセスを、誰も立て直さない | まだ残っている |
+
+最後の1つが、次の章の主題です。
 
 ## 本章のまとめ
 
-本章では、GenServerで状態を持つ方法と、計算をプロセスから切り離す設計を学びました。
+本章では、状態を持つプロセスの定番であるGenServerを学びました。
+
+- 共通の処理はGenServerが受け持ち、依頼への答え方だけをコールバックに書く
+- 迷ったら`call`を使う。返事を待つことが、頼む側のブレーキになる
+- 時間切れになっても、頼んだ仕事は取り消されない
+- 計算は純粋な関数に置き、GenServerは状態の受け渡しに徹する
+- 状態の共有や失敗の隔離が要らなければ、プロセスにせず関数で書く
 
 ## 章末演習
 
