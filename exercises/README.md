@@ -25,3 +25,4 @@
 - `chapter19/`: 第19章 LiveViewとPubSub
 - `chapter20/`: 第20章 ノードをつなぐ
 - `chapter21/`: 第21章 リリースと観測
+- `chapter22/`: 第22章 Erlang/OTPを読み解く

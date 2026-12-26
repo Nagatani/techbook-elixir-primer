@@ -38,6 +38,7 @@
 ### 6部：動かし続ける
 - [20章　ノードをつなぐ](chapter20-distributed-nodes.md)
 - [21章　リリースと観測](chapter21-releases-and-observability.md)
+- [22章　Erlang/OTPを読み解く](chapter22-erlang-otp.md)
 
 ## 付録
 - [付録一覧](appendix-index.md)

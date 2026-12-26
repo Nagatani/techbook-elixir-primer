@@ -181,6 +181,12 @@ function check() {
 
   // 目次と付録一覧の表が、登録表の並びと合っている
   const toc = read('manuscripts/table-of-contents.md');
+  // 章のファイルを作っても、一覧に加え忘れるとPDFに入らない
+  const config = read('vivliostyle.config.js');
+  for (const c of chs) {
+    if (!config.includes(`'${c.file}'`)) problems.push(`vivliostyle.config.js: ${c.file} が原稿の一覧にない（PDFに入らない）`);
+    if (!toc.includes(`(${c.file})`)) problems.push(`manuscripts/table-of-contents.md: ${c.file} が目次にない`);
+  }
   const tocList = [...toc.matchAll(/\[付録([A-Z])　(.+?)\]\((appendix-[a-z0-9-]+\.md)\)/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
   const want = APPENDICES.map((a) => `${a.letter} ${a.title} ${a.file}`);
   if (tocList.join('\n') !== want.join('\n')) {

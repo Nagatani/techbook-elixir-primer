@@ -22,6 +22,7 @@ const markdownFiles = [
   'chapter19-liveview.md',
   'chapter20-distributed-nodes.md',
   'chapter21-releases-and-observability.md',
+  'chapter22-erlang-otp.md',
   // 付録（並び・文字・載せる巻は scripts/appendices.js の登録表で決まる）
   'appendix-index.md', // 付録一覧
   ...require('./scripts/appendices.js').APPENDICES.map((a) => a.file),

@@ -178,7 +178,7 @@ handle_cast({vote, Option}, Votes) ->
 2. 区切りは3種類。`,`は次の式へ、`;`は次の節へ続き、`.`で関数が終わる
 3. モジュールの関数は`:`で呼ぶ。`gen_server:call(Pid, votes)`は、Elixirの`:gen_server.call(pid, :votes)`にあたる
 
-ElixirのGenServerは、この`gen_server`を、使いやすく包んだものです。
+ElixirのGenServerは、この`gen_server`を、使いやすく包んだものです。ここでは雰囲気がつかめれば十分です。1行ずつの読み方は、第22章で説明します。
 
 このファイルを、Elixirから呼び出します。
 
