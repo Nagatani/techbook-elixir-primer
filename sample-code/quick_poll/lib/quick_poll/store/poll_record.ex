@@ -45,6 +45,9 @@ defmodule QuickPoll.Store.PollRecord do
       length(labels) > 10 ->
         add_error(changeset, :options_text, "は10個までです")
 
+      Enum.any?(labels, &(String.length(&1) > 50)) ->
+        add_error(changeset, :options_text, "は1つ50文字までです")
+
       true ->
         put_assoc(changeset, :options, to_options(labels))
     end

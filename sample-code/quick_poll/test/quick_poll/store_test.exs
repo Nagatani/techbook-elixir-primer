@@ -19,6 +19,15 @@ defmodule QuickPoll.StoreTest do
            }
   end
 
+  test "長すぎる選択肢を断る" do
+    text = String.duplicate("あ", 51) <> "\n寿司"
+
+    assert {:error, changeset} =
+             Store.create(%{title: "昼食", options_text: text})
+
+    assert errors_on(changeset).options_text == ["は1つ50文字までです"]
+  end
+
   test "空行と重複を除き、書いた順に保存する" do
     {:ok, poll} = Store.load(create!("寿司\n\n カレー \n寿司\n"))
     assert poll.options == ["寿司", "カレー"]

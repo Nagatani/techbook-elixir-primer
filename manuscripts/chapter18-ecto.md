@@ -119,8 +119,48 @@ end
 手元で学んだり、1台の機械で動かしたりするには、これで十分に役立ちます。
 
 複数の機械で動かす場合や、同時の書き込みが多い場合は、PostgreSQLが向いています。
-切り替えるときは、`mix.exs`の`ecto_sqlite3`を`postgrex`に、`Repo`の`adapter:`を`Ecto.Adapters.Postgres`に変え、接続先の設定を書き換えます。
-この章のスキーマ、チェンジセット、クエリは、どちらにもある機能だけを使っているので、同じ書き方のまま使えます。ただし、SQLiteに特有の動きに頼っていないかは、実際に切り替えてテストを通し、確かめてください。
+切り替えで変えるのは、次の3か所です。スキーマも、チェンジセットも、クエリも変えません。
+
+1つ目は、`mix.exs`の部品です。`ecto_sqlite3`の行を、次の行に置き換えます。
+
+```elixir
+{:postgrex, ">= 0.0.0"}
+```
+
+2つ目は、`repo.ex`のアダプターです。**アダプター**は、Ectoの共通の命令を、それぞれのデータベースの言葉に訳す部品です。
+
+```elixir
+use Ecto.Repo,
+  otp_app: :quick_poll,
+  adapter: Ecto.Adapters.Postgres
+```
+
+3つ目は、接続先です。SQLiteではファイルの場所を書きましたが、PostgreSQLは別に動いているサーバーなので、住所と利用者を書きます。`dev.exs`なら、次のようになります。
+
+```elixir
+config :quick_poll, QuickPoll.Repo,
+  username: "postgres",
+  password: "postgres",
+  hostname: "localhost",
+  database: "quick_poll_dev",
+  pool_size: 10
+```
+
+`test.exs`は`database:`の名前を変え、公開用の`runtime.exs`は環境変数から読みます。手順の全体は、演習課題に用意しました。
+
+本書のQuickPollをPostgreSQL 14と16に切り替えたところ、テストはすべて通りました。
+しかし、違いがなくなるわけではありません。試して見つかった違いを、挙げておきます。
+
+| 比べる点 | SQLite | PostgreSQL |
+|---|---|---|
+| `:string`の列の長さ | 制限しない | 255文字まで。超えると例外になる |
+| 文字コードの正しくない文字列 | そのまま保存する | 例外になる |
+| 同時に書き込める数 | データベース全体で1つ | 別々の行なら、同時に書き込める |
+| 準備するもの | ファイルの置き場所 | サーバー、利用者、パスワード |
+
+1行目は、実際に見落としていました。
+選択肢の長さを確かめていなかったので、300文字の選択肢が、SQLiteでは保存でき、PostgreSQLでは例外になったのです。
+次に見る検証には、このとき加えた1つが入っています。データベースの違いに頼らず、アプリの決まりとして、先に確かめておくのが安全です。
 
 ## チェンジセットで検証する
 
@@ -157,6 +197,9 @@ end
       length(labels) > 10 ->
         add_error(changeset, :options_text, "は10個までです")
 
+      Enum.any?(labels, &(String.length(&1) > 50)) ->
+        add_error(changeset, :options_text, "は1つ50文字までです")
+
       true ->
         put_assoc(changeset, :options, to_options(labels))
     end
@@ -170,7 +213,7 @@ end
 どの関数も、チェンジセットを受け取り、チェンジセットを返します。`conn`を流すPlugと、同じ形です。
 
 `validate_options/1`は、自分で書いた検証です。
-1行に1つずつ書かれた文字を選択肢に分け、2つ以上10個以下であることを確かめ、`options`の表の行に変えています。
+1行に1つずつ書かれた文字を選択肢に分け、数と長さを確かめ、`options`の表の行に変えています。
 
 動かして確かめましょう。検証には、データベースもプロセスも要りません。
 

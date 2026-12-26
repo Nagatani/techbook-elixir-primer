@@ -403,5 +403,22 @@ docker exec quick-poll bin/quick_poll rpc "QuickPoll.Diagnostics.print()"
 ## まだ足りないもの
 
 - ログインと権限。いまは、ブラウザーごとの番号で投票者を区別している。別のブラウザーを使えば、もう一度投票できる。締切も、誰でもできる
-- PostgreSQLでの確認。SQLiteのファイルは、別々のコンピューターのノードから共有するのに向かない。20章の構成を本番で使うなら、PostgreSQLへの切り替えが要る
 - インターネットへの公開と、計測値を外部のサービスに集める手順
+
+## PostgreSQLへの切り替えの実地確認（2026-12-27）
+
+`quick_poll`の写しで、依存（`postgrex` 0.23.1）、アダプター、接続先だけを変えて確かめた。サーバーは、Homebrew版の14.24とDocker版の16.16（`postgres:16-alpine`）を使った。
+
+| 確かめたこと | 結果 |
+|---|---|
+| `mix test` | 14.24と16.16の両方で34件成功 |
+| `examples/`のクエリ、トランザクション | SQLiteと同じ出力。データベースを作る`support.exs`は書き換えが要る |
+| 同じ人の50回の同時投票 | 残る票は1行 |
+| 2ノード（`two_nodes.exs`） | SQLiteと同じく写しが食い違い、`global`で解決 |
+| 詰まりの診断（`LOCK TABLE votes`で1秒止める） | 199通がたまり、`Store.save_vote/3`と表示。400票とも残った |
+| リリース（`DATABASE_URL`で接続） | マイグレーションの後に起動し、画面は200。終了の合図で終了コード0 |
+
+違いとして見つかったこと。
+
+- 300文字の選択肢は、SQLiteでは保存でき、PostgreSQLでは`string_data_right_truncation`の例外になる。選択肢を50文字までとする検証を、完成形に加えた
+- NUL文字（コード0）や正しくないUTF-8を含む題名は、SQLiteでは保存でき、PostgreSQLでは`character_not_in_repertoire`の例外になる。完成形では検証していない。ブラウザーの普通の操作では入力できず、起きても、その依頼だけが失敗する
