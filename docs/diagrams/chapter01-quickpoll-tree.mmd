@@ -1,0 +1,9 @@
+flowchart TD
+    app["QuickPoll.Supervisor<br>最上位の監視役"]
+    app --> repo["Repo<br>データの保存"]
+    app --> pubsub["PubSub<br>更新の配信"]
+    app --> dyn["PollSupervisor<br>投票の管理"]
+    app --> web["Endpoint<br>Webの入り口"]
+    dyn --> p1["投票サーバー1"]
+    dyn --> p2["投票サーバー2"]
+    dyn --> p3["投票サーバー3"]

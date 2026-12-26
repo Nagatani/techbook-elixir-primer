@@ -1,0 +1,81 @@
+# CLAUDE.md
+
+This file provides guidance when working with manuscripts, sample code, and build tooling in this repository.
+
+## Project Overview
+
+- Title: 他言語経験者のためのElixir入門
+- Author: Hidehiro Nagatani
+- Audience: 手続き型・オブジェクト指向の言語をある程度学んだ人（関数型言語とErlang VMは未経験）
+- Goal: Erlang VMの強み（軽量プロセス、障害の隔離、監視ツリー）を引き出せるようになること
+- Target: Elixir 1.20, Erlang/OTP 29, Phoenix 1.8
+- Typesetting: Vivliostyle (`@vivliostyle/cli` 11 + custom theme in `theme/my-theme` and `theme/epub-theme.css`)
+- Volume structure: Single volume by default (`BOOK_VOLUME=all`); multi-volume support in `scripts/book-volumes.js`
+- 企画の軸と章ごとのプロットの正は `docs/outline.md`。章立てを変えるときは、先に outline を直す
+
+## Directory Structure
+
+- `manuscripts/`: Book manuscripts (`cover.md`, `table-of-contents.md`, `preface.md`, `chapterXX-*.md`, `appendix-*.md`, `cross-reference-guide.md`, `glossary.md`, `colophon.md`)
+- `sample-code/chapterXX/XX-YY/`: Runnable Elixir sample code corresponding to `サンプルコードX-Y`
+- `exercises/chapterXX/`: Chapter exercises (`README.md` and starter/solution files)
+- `appendix/<slug>/`: Appendix materials registered in `scripts/appendices.js`
+- `docs/outline.md`: Book concept and plot
+- `docs/diagrams/*.mmd`: Mermaid diagram sources (converted to `manuscripts/images/diagrams/*.svg`)
+- `docs/book-index/`, `docs/summaries/`: Section index and chapter summaries managed by `npm run index`
+- `theme/`: Vivliostyle CSS themes (`my-theme/` for PDF/KDP/MyISBN, `epub-theme.css` for EPUB)
+- `scripts/`: Build, VFM plugins, and consistency verification scripts
+
+## Content Rules
+
+- 変数や条件分岐とは何か、という入門的な説明は書かない。読者の知っている書き方との差分で説明する
+- 各章は、読者が抱きそうな「問い」（`docs/outline.md`）に答える形で進める
+- 特定の言語の経験を前提にしない。比較には、読めばわかる短い例を使う
+- 投票アプリQuickPollを章ごとに育てる。計算は純粋な関数に置き、プロセスは実行時の性質が必要なときだけ使う
+- 長所だけでなく、向かない用途や落とし穴も書く
+- Erlang VMの「プロセス」とOSのプロセスを混同しない。OSのほうは必ず「OSのプロセス」と書く
+
+## Writing & Formatting Rules
+
+1. **Tone & Style**
+   - 本文: ですます調で統一する
+   - 箇条書き（リスト項目）: である調または体言止めを使う
+   - 絵文字は使わない（`✓✗★☆✔✘` 以外の絵文字は `check:structure` がエラーにする）
+   - 外来語の長音は `prh-rules.yml` と `npm run lint`（textlint）に従う（例: サーバー、ブラウザー、スーパーバイザー、メモリ、ライブラリ）
+
+2. **Markdown Structure (checked by `npm run check:compliance`)**
+   - 見出しの代わりに太字段落（`**見出し**` のみの行）を使わない。適切な Markdown 見出し（`###` / `####`）を使う
+   - リストの導入文の末尾にコロン（`:` / `：`）を使わない（例: 「次のとおりです。」とする）
+   - 箇条書きの中で `**項目**: 説明` のようなコロン区切りを多用せず、自然な文または階層リストにする
+   - `実行結果：` の直後は言語指定なしのコードブロックにする
+
+3. **Chapters, Samples, Exercises, and Appendices (checked by `npm run check:structure`)**
+   - 章見出しの1行目は `# <b>N章</b> <span>章タイトル</span><small>サブタイトル</small>` の形式にする
+   - サンプルコードのキャプションは `<span class="listing-number">**サンプルコードX-Y**　ファイル名</span>` の形式にする
+   - 図の番号はテーマが自動で付けるので、`<figcaption>` には題名だけを書き、本文では「次の図」のように案内する
+   - 各章の演習は本文に埋め込まず、`exercises/chapterXX/` へのリンクで案内する
+   - 付録の正は `scripts/appendices.js`。付録を並べ替えたら `npm run appendix:renumber` と `npm run crossref` を実行する
+   - 各章で初めて付録を案内する段落には「付録X「題名」」と `appendix/<slug>/` のURLの両方を記載する
+   - 最終章以外の章末は `### 次のステップ` で終え、「基礎課題が完了したら、次の章に進みましょう。」で結ぶ
+
+4. **Elixir Conventions**
+   - `sample-code/`・`exercises/`・`appendix/` の `.ex` / `.exs` は `mix format` で整形する（`.formatter.exs`。紙面に収まる1行73桁）
+   - 原稿のコードは `sample-code/` のファイルと同じ内容にする。紙面の折り返しは `npm run check:code-wrap` で確認する
+   - 実行結果は、対象バージョンで実際に動かした出力を載せる
+   - 複数のファイルになるサンプルは Mix プロジェクトにし、`_build/`・`deps/` はコミットしない
+   - 失敗しうる関数は `{:ok, 値}` / `{:error, 理由}` を返し、例外を投げる版には `!` を付ける
+   - 利用者の入力から `String.to_atom/1` でアトムを作らない
+
+## Commands
+
+- Build PDF (ALPHA): `npm run build`
+- Build PDF (Release): `npm run build:release`
+- Build KDP / MyISBN / EPUB: `npm run build:kdp`, `npm run build:myisbn`, `npm run build:epub`
+- Build all targets: `npm run build:all`
+- Preview in browser: `npm run preview`
+- Convert Mermaid diagrams: `npm run mermaid:convert`
+- Check structure / generate crossref: `npm run check:structure`, `npm run crossref`
+- Check CLAUDE.md rules: `npm run check:compliance`
+- Check / format Elixir samples: `npm run check:elixir`, `npm run fix:elixir`
+- Check textlint / autofix: `npm run lint`, `npm run lint:fix`
+- Update / check book index: `npm run index`, `npm run index:check`
+- Run full local checks: `npm run check:local`

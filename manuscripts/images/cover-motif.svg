@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 540" width="880" height="540">
+  <!-- 表紙の模様: 監視ツリー。落ちたプロセスが、差し色で再起動される様子を示す -->
+  <defs>
+    <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.85" fill="#a893c9" fill-opacity="0.2"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1.5 L8.5 5 L1 8.5 Z" fill="#ffb454"/>
+    </marker>
+  </defs>
+  <rect width="880" height="540" fill="url(#grid)"/>
+  <!-- 監視の関係 -->
+  <g fill="none" stroke="#a893c9" stroke-opacity="0.6" stroke-width="2">
+    <path d="M500 106 V170 H250 V214"/>
+    <path d="M500 106 V214"/>
+    <path d="M500 170 H750 V214"/>
+    <path d="M250 270 V330 H170 V382"/>
+    <path d="M250 330 H330 V382"/>
+    <path d="M500 270 V350"/>
+    <path d="M750 270 V330 H670 V382"/>
+    <path d="M750 330 H830 V382"/>
+  </g>
+  <!-- スーパーバイザー（四角）とワーカー（丸） -->
+  <g fill="#2a1a40" stroke="#a893c9" stroke-opacity="0.85" stroke-width="2.4">
+    <rect x="452" y="50" width="96" height="56" rx="8"/>
+    <rect x="206" y="214" width="88" height="56" rx="8"/>
+    <rect x="456" y="214" width="88" height="56" rx="8"/>
+    <rect x="706" y="214" width="88" height="56" rx="8"/>
+    <circle cx="170" cy="412" r="30"/>
+    <circle cx="330" cy="412" r="30"/>
+    <circle cx="670" cy="412" r="30"/>
+    <circle cx="830" cy="412" r="30"/>
+  </g>
+  <!-- 再起動されたプロセス -->
+  <circle cx="500" cy="412" r="30" fill="#ffb454" fill-opacity="0.18" stroke="#ffb454" stroke-width="3"/>
+  <circle cx="500" cy="412" r="7" fill="#ffb454"/>
+  <path d="M463 442 A48 48 0 1 1 537 442" fill="none" stroke="#ffb454" stroke-width="2.6" marker-end="url(#arrow)"/>
+</svg>
