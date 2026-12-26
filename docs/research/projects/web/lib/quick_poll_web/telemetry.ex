@@ -52,6 +52,10 @@ defmodule QuickPollWeb.Telemetry do
         unit: {:native, :millisecond}
       ),
 
+      # QuickPollの計測。投票のidは種類が増え続けるので、分類には使わない
+      counter("quick_poll.vote.stop.duration", tags: [:result]),
+      summary("quick_poll.vote.stop.duration", tags: [:result], unit: {:native, :millisecond}),
+
       # Database Metrics
       summary("quick_poll.repo.query.total_time",
         unit: {:native, :millisecond},

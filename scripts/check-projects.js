@@ -20,6 +20,7 @@ const COMMON = [
 const EXTRA = {
   web: [
     ['run', '--no-start', 'examples/plug_basics.exs'],
+    ['run', '--no-start', 'examples/find_bottleneck.exs'],
     ['run', '--no-start', 'examples/two_nodes.exs'],
     ['run', '--no-start', 'examples/two_nodes.exs', 'global'],
   ],

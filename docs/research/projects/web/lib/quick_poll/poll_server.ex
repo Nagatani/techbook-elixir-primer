@@ -7,7 +7,7 @@ defmodule QuickPoll.PollServer do
   """
   use GenServer, restart: :transient
 
-  alias QuickPoll.{Poll, Store}
+  alias QuickPoll.{Notifier, Poll, Store}
 
   @idle_ms :timer.minutes(5)
 
@@ -23,6 +23,8 @@ defmodule QuickPoll.PollServer do
   def init(opts) do
     id = Keyword.fetch!(opts, :id)
     idle = Keyword.get(opts, :idle_ms, @idle_ms)
+    # 調べるときに、どの投票のプロセスかがわかるようにする
+    Process.set_label({:poll, id})
 
     case Store.load(id) do
       {:ok, poll} -> {:ok, %{id: id, poll: poll, idle: idle}, idle}
@@ -46,9 +48,16 @@ defmodule QuickPoll.PollServer do
     end
   end
 
+  # 2回目の締切では、何もしない
+  def handle_call(:close, _from, %{poll: %{status: :closed}} = state) do
+    {:reply, :ok, state, state.idle}
+  end
+
   def handle_call(:close, _from, state) do
     :ok = Store.save_closed(state.id)
-    {:reply, :ok, publish(state, Poll.close(state.poll)), state.idle}
+    state = publish(state, Poll.close(state.poll))
+    :ok = Notifier.notify_closed(state.id, state.poll)
+    {:reply, :ok, state, state.idle}
   end
 
   @impl true

@@ -15,6 +15,7 @@ defmodule QuickPoll.Application do
       {DNSCluster, query: Application.get_env(:quick_poll, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: QuickPoll.PubSub},
       {Registry, keys: :unique, name: QuickPoll.Registry},
+      {Task.Supervisor, name: QuickPoll.TaskSupervisor},
       {DynamicSupervisor, name: QuickPoll.PollSupervisor},
       # Start to serve requests, typically the last entry
       QuickPollWeb.Endpoint

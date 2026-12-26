@@ -15,5 +15,9 @@ config :quick_poll, QuickPollWeb.Endpoint,
 # Do not print debug messages in production
 config :logger, level: :info
 
+# 集める道具が読みやすいように、1件を1行のJSONで出す
+config :logger, :default_handler,
+  formatter: {QuickPoll.JSONFormatter, %{metadata: [:request_id, :poll_id]}}
+
 # Runtime production configuration, including reading
 # of environment variables, is done on config/runtime.exs.

@@ -64,6 +64,11 @@ if config_env() == :prod do
 
   host = System.get_env("PHX_HOST") || "example.com"
 
+  # 締め切った結果の送り先。決めなければ、送らない
+  if url = System.get_env("WEBHOOK_URL") do
+    config :quick_poll, :notifier, {QuickPoll.Notifier.Webhook, [url: url]}
+  end
+
   config :quick_poll, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
   config :quick_poll, QuickPollWeb.Endpoint,

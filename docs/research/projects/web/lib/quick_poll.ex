@@ -11,7 +11,15 @@ defmodule QuickPoll do
   defdelegate list_recent(), to: Store
 
   def get(id), do: with_server(id, &{:ok, PollServer.get(&1)})
-  def vote(id, voter, option), do: with_server(id, &PollServer.vote(&1, voter, option))
+
+  @doc "投票する。待ち時間も含めた所要時間を、計測のイベントとして知らせる。"
+  def vote(id, voter, option) do
+    :telemetry.span([:quick_poll, :vote], %{poll_id: id}, fn ->
+      result = with_server(id, &PollServer.vote(&1, voter, option))
+      {result, %{poll_id: id, result: result_name(result)}}
+    end)
+  end
+
   def close(id), do: with_server(id, &PollServer.close/1)
 
   def subscribe(id), do: Phoenix.PubSub.subscribe(QuickPoll.PubSub, topic(id))
@@ -24,6 +32,9 @@ defmodule QuickPoll do
       pid -> {:ok, pid}
     end
   end
+
+  defp result_name(:ok), do: :ok
+  defp result_name({:error, reason}), do: reason
 
   defp with_server(id, fun) do
     with {:ok, pid} <- ensure_started(id), do: fun.(pid)

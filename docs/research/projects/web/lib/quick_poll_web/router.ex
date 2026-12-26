@@ -31,4 +31,14 @@ defmodule QuickPollWeb.Router do
 
     get "/polls/:id", PollController, :show
   end
+
+  # 開発中だけ使う観測の画面。本番で使うなら、必ずログインで守る
+  if Application.compile_env(:quick_poll, :dev_routes) do
+    import Phoenix.LiveDashboard.Router
+
+    scope "/dev" do
+      pipe_through :browser
+      live_dashboard "/dashboard", metrics: QuickPollWeb.Telemetry
+    end
+  end
 end
