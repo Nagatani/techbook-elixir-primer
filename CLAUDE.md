@@ -20,6 +20,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - `exercises/chapterXX/`: Chapter exercises (`README.md` and starter/solution files)
 - `appendix/<slug>/`: Appendix materials registered in `scripts/appendices.js`
 - `docs/outline.md`: Book concept and plot
+- `docs/research/`: 文献調査（出典とライセンス、Javaとの対比、動かして確かめる教材）。原稿に組み込む前の資料
 - `docs/diagrams/*.mmd`: Mermaid diagram sources (converted to `manuscripts/images/diagrams/*.svg`)
 - `docs/book-index/`, `docs/summaries/`: Section index and chapter summaries managed by `npm run index`
 - `theme/`: Vivliostyle CSS themes (`my-theme/` for PDF/KDP/MyISBN, `epub-theme.css` for EPUB)
@@ -29,7 +30,8 @@ This file provides guidance when working with manuscripts, sample code, and buil
 
 - 変数や条件分岐とは何か、という入門的な説明は書かない。読者の知っている書き方との差分で説明する
 - 各章は、読者が抱きそうな「問い」（`docs/outline.md`）に答える形で進める
-- 特定の言語の経験を前提にしない。比較には、読めばわかる短い例を使う
+- 書籍（本文、付録、サンプルコード、演習）に載せるコードは、基本的に Elixir と Erlang だけにする。ほかの言語との違いは、文章と表で説明する（コマンド、設定、HEEx、SQL、Dockerfile は必要な範囲で使う）
+- ほかの言語と比べるときの基準は Java 25。レコード、`switch` のパターンマッチ、仮想スレッドがある前提で書き、古い Java と比べない。Java を知らない読者にも伝わる書き方にする
 - 投票アプリQuickPollを章ごとに育てる。計算は純粋な関数に置き、プロセスは実行時の性質が必要なときだけ使う
 - 長所だけでなく、向かない用途や落とし穴も書く
 - Erlang VMの「プロセス」とOSのプロセスを混同しない。OSのほうは必ず「OSのプロセス」と書く
