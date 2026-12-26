@@ -118,6 +118,53 @@ FileStore: {:ok, {"寿司", 3}}
 NullStore: :error
 ```
 
+インターフェイスで書いた場合と比べてみましょう。
+
+※ここではJavaで表現しますが、C#などのインターフェイスでも同じです。短くするため、ファイルではなくメモリに保存しています。
+
+<span class="listing-number">**サンプルコード8-2**　Stores.java</span>
+
+```java
+interface Store {
+    void save(String id, String value);
+    Optional<String> load(String id);
+}
+
+class MemoryStore implements Store {
+    private final Map<String, String> data = new HashMap<>();
+
+    public void save(String id, String value) { data.put(id, value); }
+
+    public Optional<String> load(String id) {
+        return Optional.ofNullable(data.get(id));
+    }
+}
+
+class NullStore implements Store {
+    public void save(String id, String value) {}
+
+    public Optional<String> load(String id) { return Optional.empty(); }
+}
+
+void main() {
+    for (Store store : List.of(new MemoryStore(), new NullStore())) {
+        store.save("lunch", "寿司");
+        IO.println(store.load("lunch"));
+    }
+}
+```
+
+実行結果：
+
+```
+Optional[寿司]
+Optional.empty
+```
+
+約束を決め、実装を2つ作り、使う側は約束だけを知っている、という組み立てはそっくりです。
+違いは、差し替える単位です。Javaでは、`new`で作ったオブジェクトを差し替えます。`MemoryStore`は、保存したデータを自分のなかに持っています。
+Elixirで差し替えるのは、関数の集まりであるモジュールです。モジュールはデータを持てません。メモリに保存する実装を作るなら、データを持つプロセスが別に必要になります。
+
 `FileStore`と`NullStore`は、同じ`save/2`と`load/1`を持ちます。
 `store`には、オブジェクトではなくモジュールの名前が入っています。`store.save(...)`は、その名前のモジュールの関数を呼びます。
 
@@ -218,6 +265,8 @@ end
 実装がない: 42
 ```
 
+`struct/2`は、構造体を作る関数です。同じファイルで定義した構造体を、モジュールの外で使うために、`%Poll{...}`の代わりに使いました。
+
 `defprotocol`で関数を決め、`defimpl`で型ごとの実装を書きます。
 注目したいのは`Date`です。標準ライブラリの型に、あとから処理を加えました。
 Javaでは、既存のクラスにあとからインターフェイスを実装させることはできません。
@@ -288,6 +337,73 @@ IO.inspect(Enum.map(%{"寿司" => 3}, fn {k, v} -> "#{k}#{v}" end))
 多くの場合は、最初の行で済みます。
 親クラスに置いていた便利なメソッドは、ただの関数になります。
 
+わかりにくいのは3行目でしょう。全体の流れを親クラスが決め、一部を子クラスに任せる書き方です。
+
+※ここではJavaで表現しますが、継承のある言語なら、同じように書けます。
+
+<span class="listing-number">**サンプルコード8-6**　Notices.java</span>
+
+```java
+abstract class Notice {
+    // 全体の流れは親クラスが決め、本文だけを子クラスに任せる
+    String build(String title) {
+        return "[QuickPoll] " + body(title);
+    }
+
+    abstract String body(String title);
+}
+
+class ClosedNotice extends Notice {
+    String body(String title) { return title + "は終了しました"; }
+}
+
+class OpenedNotice extends Notice {
+    String body(String title) { return title + "の受付を始めました"; }
+}
+
+void main() {
+    IO.println(new OpenedNotice().build("昼食"));
+    IO.println(new ClosedNotice().build("昼食"));
+}
+```
+
+実行結果：
+
+```
+[QuickPoll] 昼食の受付を始めました
+[QuickPoll] 昼食は終了しました
+```
+
+Elixirでは、任せる部分を、引数の関数にします。
+
+<span class="listing-number">**サンプルコード8-6**　notices.exs</span>
+
+```elixir
+defmodule Notice do
+  # 全体の流れはここで決め、本文は関数で受け取る
+  def build(title, body), do: "[QuickPoll] " <> body.(title)
+
+  def opened(title), do: "#{title}の受付を始めました"
+  def closed(title), do: "#{title}は終了しました"
+end
+
+IO.puts(Notice.build("昼食", &Notice.opened/1))
+IO.puts(Notice.build("昼食", &Notice.closed/1))
+```
+
+実行結果：
+
+```
+[QuickPoll] 昼食の受付を始めました
+[QuickPoll] 昼食は終了しました
+```
+
+クラスを3つ作る代わりに、関数を3つ書きました。
+継承では、`build`のなかで呼ばれる`body`がどれなのかを、子クラスまで追いかけて確かめます。
+関数を渡す形なら、呼び出しの行に、使われる関数の名前が書いてあります。
+
+任せる部分が2つ、3つと増えたら、ビヘイビアに切り替えます。
+
 ### useは、継承ではない
 
 第1章の`Counter`には、`use Agent`という行がありました。
@@ -307,7 +423,7 @@ IO.inspect(Enum.map(%{"寿司" => 3}, fn {k, v} -> "#{k}#{v}" end))
 
 結果の表示形式を、差し替えられるようにします。
 
-<span class="listing-number">**サンプルコード8-6**　poll_output.exs</span>
+<span class="listing-number">**サンプルコード8-7**　poll_output.exs</span>
 
 ```elixir
 defmodule Formatter do
