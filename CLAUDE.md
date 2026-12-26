@@ -18,6 +18,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - `manuscripts/`: Book manuscripts (`cover.md`, `table-of-contents.md`, `preface.md`, `chapterXX-*.md`, `appendix-*.md`, `cross-reference-guide.md`, `glossary.md`, `colophon.md`)
 - `sample-code/chapterXX/XX-YY/`: Runnable Elixir sample code corresponding to `サンプルコードX-Y`
 - `exercises/chapterXX/`: Chapter exercises (`README.md` and starter/solution files)
+- `exercises/drills/`: 読者に配る穴埋め式の基礎ドリル（`drill.exs` と `answers/`）
 - `appendix/<slug>/`: Appendix materials registered in `scripts/appendices.js`
 - `docs/outline.md`: Book concept and plot
 - `docs/research/`: 文献調査（出典とライセンス、Javaとの対比、動かして確かめる教材）。原稿に組み込む前の資料
@@ -78,6 +79,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - Check structure / generate crossref: `npm run check:structure`, `npm run crossref`
 - Check CLAUDE.md rules: `npm run check:compliance`
 - Check / format Elixir samples: `npm run check:elixir`, `npm run fix:elixir`
+- Check manuscript listings and printed output against `sample-code/`: `npm run check:listings`
 - Check textlint / autofix: `npm run lint`, `npm run lint:fix`
 - Update / check book index: `npm run index`, `npm run index:check`
 - Run full local checks: `npm run check:local`

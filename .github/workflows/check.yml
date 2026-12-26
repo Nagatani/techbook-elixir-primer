@@ -53,6 +53,9 @@ jobs:
       - name: Elixirサンプルコードの構文と整形の検査
         run: npm run check:elixir
 
+      - name: 原稿のサンプルコードと実行結果の照合
+        run: npm run check:listings
+
       - name: 調査資料のコードの実行とドリルの解答の検証
         run: npm run check:research
 
