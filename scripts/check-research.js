@@ -12,7 +12,7 @@ const { spawn } = require('child_process');
 
 const BASE = path.join(__dirname, '..', 'docs', 'research');
 // drills は drill.exs から、lib は各スクリプトから読み込まれるので、単独では実行しない
-const SKIP_DIRS = ['drills', 'lib', '_build', 'deps'];
+const SKIP_DIRS = ['drills', 'lib', 'projects', '_build', 'deps'];
 const TIMEOUT_MS = 60_000;
 
 function walk(dir, out = []) {

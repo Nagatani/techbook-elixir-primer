@@ -1,8 +1,11 @@
-# 紙面に折り返さず収まる幅（73桁）で整形する
+# 紙面に折り返さず収まる幅（73桁）で整形する。
+# docs/research/projects/ は、それぞれのプロジェクトの設定で整形する
+research = "drills,distributed,erlang,errors,hands-on,phase2,quickpoll,testing,tools"
+
 [
   line_length: 73,
   inputs: [
     "{sample-code,exercises,appendix}/**/*.{ex,exs}",
-    "docs/research/**/*.{ex,exs}"
+    "docs/research/{#{research}}/**/*.{ex,exs}"
   ]
 ]

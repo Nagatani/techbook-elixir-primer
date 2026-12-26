@@ -55,3 +55,14 @@ jobs:
 
       - name: 調査資料のコードの実行とドリルの解答の検証
         run: npm run check:research
+
+      - name: Mixプロジェクトの依存関係をキャッシュから戻す
+        uses: actions/cache@v6
+        with:
+          path: |
+            docs/research/projects/*/deps
+            docs/research/projects/*/_build
+          key: mix-otp29-elixir1.20-${{ hashFiles('docs/research/projects/*/mix.lock') }}
+
+      - name: Mixプロジェクトの整形・警告・テストの検査
+        run: npm run check:projects

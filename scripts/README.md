@@ -12,6 +12,7 @@
 | `check-claude-md-compliance.js` | `check:compliance` | CLAUDE.mdの表記ルール（リストのコロン、太字の見出し的使用など）への違反を検出する |
 | `check-elixir-samples.js` | `check:elixir` | `sample-code/`・`appendix/`・`exercises/` の Elixir ファイルの構文と整形（1行73桁）を検査する。整形は `fix:elixir` で直す |
 | `check-research.js` | `check:research` | `docs/research/` のElixirコードを実行し、エラーなく終わるかを確かめる。ドリルは全問の解答を検証する |
+| `check-projects.js` | `check:projects` | `docs/research/projects/` のMixプロジェクトについて、整形、警告、テスト、例のスクリプトを確かめる |
 | `check-code-wrap.js` | `check:code-wrap` | 紙面の幅でコードブロックの行が意図せず折り返さないか検査する |
 | `build-book-index.js` | `index`、`index:check` | 節単位の索引（`docs/book-index/`）を作り、要約（`docs/summaries/`）の鮮度を検査する |
 | `git-hooks/pre-commit` | `pre-commit` | 共有のpre-commitフック。`git config core.hooksPath scripts/git-hooks` で有効にする |

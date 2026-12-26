@@ -23,6 +23,7 @@
     "check:elixir": "node scripts/check-elixir-samples.js",
     "fix:elixir": "mix format",
     "check:research": "node scripts/check-research.js",
+    "check:projects": "node scripts/check-projects.js",
     "check:local": "sh scripts/check-local.sh",
     "check:code-wrap": "node scripts/check-code-wrap.js",
     "check:structure": "node scripts/check-structure.js",

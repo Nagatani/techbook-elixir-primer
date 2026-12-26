@@ -1,0 +1,63 @@
+#!/usr/bin/env node
+/**
+ * docs/research/projects/ 配下のMixプロジェクトを検査する。
+ * 整形、警告なしのコンパイル、テスト、例のスクリプトの順に行い、プロジェクトどうしは並行に進める。
+ */
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const BASE = path.join(__dirname, '..', 'docs', 'research', 'projects');
+const TIMEOUT_MS = 300_000;
+
+// 実際に使うコマンド。どれかが失敗したら、そのプロジェクトの残りは行わない
+const COMMON = [
+  ['deps.get', '--check-locked'],
+  ['format', '--check-formatted'],
+  ['compile', '--warnings-as-errors'],
+  ['test', '--warnings-as-errors'],
+];
+const EXTRA = {
+  web: [
+    ['run', '--no-start', 'examples/plug_basics.exs'],
+    ['run', '--no-start', 'examples/two_nodes.exs'],
+    ['run', '--no-start', 'examples/two_nodes.exs', 'global'],
+  ],
+};
+
+function mix(cwd, args) {
+  return new Promise((resolve) => {
+    let output = '';
+    const child = spawn('mix', args, { cwd, timeout: TIMEOUT_MS, env: { ...process.env, MIX_ENV: 'test' } });
+    child.stdout.on('data', (d) => (output += d));
+    child.stderr.on('data', (d) => (output += d));
+    child.on('error', (e) => resolve({ ok: false, output: e.message }));
+    child.on('close', (code) => resolve({ ok: code === 0, output }));
+  });
+}
+
+async function check(name) {
+  let tests = '';
+  for (const args of [...COMMON, ...(EXTRA[name] || [])]) {
+    const { ok, output } = await mix(path.join(BASE, name), args);
+    if (!ok) {
+      console.error(`失敗: ${name}: mix ${args.join(' ')}\n${output.trim().split('\n').slice(-40).join('\n')}\n`);
+      return false;
+    }
+    if (args[0] === 'test') tests = (output.match(/^Result: .*$/m) || [''])[0];
+  }
+  console.log(`${name}: ${tests}`);
+  return true;
+}
+
+(async () => {
+  // 計算の決まりは、どちらのプロジェクトでも同じファイルであること
+  const [a, b] = ['core', 'web'].map((n) => fs.readFileSync(path.join(BASE, n, 'lib/quick_poll/poll.ex'), 'utf8'));
+  if (a !== b) console.error('失敗: core と web の lib/quick_poll/poll.ex が違う');
+
+  const names = fs.readdirSync(BASE).filter((n) => fs.existsSync(path.join(BASE, n, 'mix.exs')));
+  const results = await Promise.all(names.map(check));
+  const ok = a === b && results.every(Boolean);
+  console.log(`Mixプロジェクトの検査: ${ok ? '問題なし' : '問題あり'}（${names.length}件）`);
+  process.exit(ok ? 0 : 1);
+})();
