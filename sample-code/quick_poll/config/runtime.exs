@@ -71,9 +71,8 @@ if config_env() == :prod do
            {QuickPoll.Notifier.Webhook, [url: url]}
   end
 
-  config :quick_poll,
-         :dns_cluster_query,
-         System.get_env("DNS_CLUSTER_QUERY")
+  dns_query = System.get_env("DNS_CLUSTER_QUERY")
+  config :quick_poll, :dns_cluster_query, dns_query
 
   config :quick_poll, QuickPollWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],

@@ -154,7 +154,7 @@ URLを決め、データの形を決め、失敗したときの番号を決め�
 
 次のコードは、bで花子が投票し、続いてaで太郎が投票したときに、aの画面に届く知らせを調べます。
 
-<span class="listing-number">**サンプルコード20-3**　quick_poll/examples/two_nodes.exs（抜粋）</span>
+<span class="listing-number">**サンプルコード20-2**　quick_poll/examples/two_nodes.exs（抜粋）</span>
 
 ```elixir
 # 両方のノードに、この投票を受け持つプロセスができる
@@ -214,7 +214,7 @@ aで投票。全員に届いた知らせ: %{"太郎" => "カレー"}
 同じ投票を受け持つサーバーが2つできたのは、`Registry`がノードごとの台帳だからです。
 カウンターを使って、確かめます。
 
-<span class="listing-number">**サンプルコード20-2**　where_is_it.exs</span>
+<span class="listing-number">**サンプルコード20-3**　where_is_it.exs</span>
 
 ```elixir
 Code.require_file("../cluster.exs", __DIR__)
@@ -276,7 +276,7 @@ Registry（aで1票、bで1票）: {1, 1}
 
 QuickPollでも、名前の付け方を`:global`に変えられるようにしてあります。
 
-<span class="listing-number">**サンプルコード20-3**　quick_poll/lib/quick_poll.ex（抜粋）</span>
+<span class="listing-number">**サンプルコード20-2**　quick_poll/lib/quick_poll.ex（抜粋）</span>
 
 ```elixir
   # 既定では、ノードごとに名前を探す。
@@ -413,10 +413,11 @@ Erlang VMは、1台の機械のCPUコアをよく使い切ります。1台の性
 1つ目は、先ほどの`:placement`です。`config/runtime.exs`などに`config :quick_poll, :placement, :global`と書くと、投票サーバーが全体で1つになります。
 2つ目は、ノードを見つける方法です。
 
-<span class="listing-number">**サンプルコード20-3**　quick_poll/config/runtime.exs（抜粋）</span>
+<span class="listing-number">**サンプルコード20-2**　quick_poll/config/runtime.exs（抜粋）</span>
 
 ```elixir
-         System.get_env("DNS_CLUSTER_QUERY")
+  dns_query = System.get_env("DNS_CLUSTER_QUERY")
+  config :quick_poll, :dns_cluster_query, dns_query
 ```
 
 クラウドでは、機械の住所が、起動するたびに変わります。

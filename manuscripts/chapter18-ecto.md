@@ -284,7 +284,7 @@ void main() {
 
 クエリは、`from`で書きます。
 
-<span class="listing-number">**サンプルコード18-4**　quick_poll/examples/queries.exs</span>
+<span class="listing-number">**サンプルコード18-2**　quick_poll/examples/queries.exs</span>
 
 ```elixir
 Code.require_file("support.exs", __DIR__)
@@ -360,7 +360,7 @@ Ectoでは、読み込んでいないデータを使おうとするとエラー�
 「票をすべて消し、締め切った投票を受付中に戻す」という処理を考えます。
 途中で止まって、票だけが消えた状態になっては困ります。
 
-<span class="listing-number">**サンプルコード18-4**　quick_poll/examples/transaction.exs</span>
+<span class="listing-number">**サンプルコード18-2**　quick_poll/examples/transaction.exs</span>
 
 ```elixir
 Code.require_file("support.exs", __DIR__)
@@ -436,7 +436,7 @@ QuickPollでは、次のように役割を分けました。
 
 サーバーは、起動するときに、データベースから投票を組み立てます。
 
-<span class="listing-number">**サンプルコード18-5**　quick_poll/lib/quick_poll/poll_server.ex（抜粋）</span>
+<span class="listing-number">**サンプルコード18-3**　quick_poll/lib/quick_poll/poll_server.ex（抜粋）</span>
 
 ```elixir
   def init(opts) do
@@ -465,7 +465,7 @@ QuickPollでは、次のように役割を分けました。
 
 票を受け付ける処理は、次の順番です。
 
-<span class="listing-number">**サンプルコード18-5**　quick_poll/lib/quick_poll/poll_server.ex（抜粋）</span>
+<span class="listing-number">**サンプルコード18-3**　quick_poll/lib/quick_poll/poll_server.ex（抜粋）</span>
 
 ```elixir
   def handle_call({:vote, voter, option}, _from, state) do
@@ -489,7 +489,7 @@ QuickPollでは、次のように役割を分けました。
 
 `Store.load/1`の最後で、`PollRecord`を`QuickPoll.Poll`に変換しています。
 
-<span class="listing-number">**サンプルコード18-5**　quick_poll/lib/quick_poll/store.ex（抜粋）</span>
+<span class="listing-number">**サンプルコード18-3**　quick_poll/lib/quick_poll/store.ex（抜粋）</span>
 
 ```elixir
   defp to_poll(record) do
@@ -515,7 +515,7 @@ QuickPollでは、次のように役割を分けました。
 
 投票のプロセスを落としても票が残ることを、テストで確かめています。
 
-<span class="listing-number">**サンプルコード18-5**　quick_poll/test/quick_poll_test.exs（抜粋）</span>
+<span class="listing-number">**サンプルコード18-3**　quick_poll/test/quick_poll_test.exs（抜粋）</span>
 
 ```elixir
   test "投票のプロセスが落ちても、票は残る", %{id: id} do
