@@ -1,0 +1,77 @@
+.DS_Store
+
+# vivliostyle
+output/
+dist/
+.vivliostyle
+.vivliostyle-epub
+
+# 電子書籍（EPUB）用に scripts/epub-assets.js が作る表紙と図のPNG
+manuscripts/images/epub/
+
+backup*/
+temp*/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Diagnostic reports (https://nodejs.org/api/report.html)
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Runtime data
+pids
+*.pid
+*.seed
+*.pid.lock
+
+# Coverage directory
+coverage
+*.lcov
+.nyc_output
+
+# Dependency directories
+node_modules/
+jspm_packages/
+
+# TypeScript cache
+*.tsbuildinfo
+
+# Optional caches
+.npm
+.eslintcache
+.stylelintcache
+.cache/
+
+# Optional REPL history
+.node_repl_history
+
+# Output of 'npm pack'
+*.tgz
+
+# dotenv environment variable files
+.env
+.env.development.local
+.env.test.local
+.env.production.local
+.env.local
+
+# Elixir / Mix
+_build/
+deps/
+cover/
+erl_crash.dump
+*.ez
+*.beam
+.elixir_ls/
+.expert/
+
+# SQLite / local data files created by samples or exercises
+*.sqlite
+*.sqlite3
+*.db
