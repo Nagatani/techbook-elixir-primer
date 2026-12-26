@@ -18,6 +18,8 @@ function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (SKIP_DIRS.includes(entry.name)) continue;
     const full = path.join(dir, entry.name);
+    // 完成形のアプリは、自分の設定で整形する（check-projects.js が確かめる）
+    if (full === path.join(ROOT, 'sample-code', 'quick_poll')) continue;
     if (entry.isDirectory()) walk(full, out);
     else if (/\.exs?$/.test(entry.name)) out.push(path.relative(ROOT, full));
   }

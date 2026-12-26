@@ -1,0 +1,16 @@
+<Layouts.app flash={@flash}>
+  <.header>
+    投票の一覧
+    <:actions>
+      <.button navigate={~p"/polls/new"}>投票を作る</.button>
+    </:actions>
+  </.header>
+
+  <p :if={@polls == []}>まだ投票がありません。</p>
+  <ul>
+    <li :for={poll <- @polls}>
+      <.link href={~p"/polls/#{poll.id}"}>{poll.title}</.link>
+      <.status status={poll.status} />
+    </li>
+  </ul>
+</Layouts.app>

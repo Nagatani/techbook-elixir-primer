@@ -1,11 +1,11 @@
 # QuickPollを、本物のプロジェクトにする
 
-2章、12章、14章、16〜21章の材料です。[quickpoll](../quickpoll/README.md)の1ファイルのコードを、Mixプロジェクトに育てました。どちらも、テストと例を自動で検査しています。
+2章、12章、14章、16〜21章の材料です。[quickpoll](../quickpoll/README.md)の1ファイルのコードを、Mixプロジェクトに育てました。どちらも、テストと例を自動で検査しています。`web`は、本に載せる完成形として`sample-code/quick_poll/`に移しました。
 
 | プロジェクト | 内容 | 章 |
 |---|---|---|
 | [core](core) | OTPだけで作った本体。外部のライブラリは使わない | 2、12、14 |
-| [web](web) | Phoenix、Ecto（SQLite）、LiveViewを加えた完成形 | 16〜21 |
+| [web](../../../sample-code/quick_poll) | Phoenix、Ecto（SQLite）、LiveViewを加えた完成形 | 16〜21 |
 
 `QuickPoll.Poll`（投票の決まり）は、2つのプロジェクトで**1文字も違いません**。画面やデータベースを足しても、計算は変えずに済みます。
 
@@ -28,7 +28,7 @@ QuickPoll.results("lunch")
 画面のあるほうは、次の手順です。
 
 ```bash
-cd docs/research/projects/web
+cd sample-code/quick_poll
 mix setup
 mix phx.server
 ```
@@ -112,9 +112,9 @@ Erlangのコードと文書の読み方は、[erlang](../erlang/README.md)にま
 
 | 見る場所 | わかること |
 |---|---|
-| [notifier.ex](web/lib/quick_poll/notifier.ex) | ビヘイビアで約束を決め、`Task.Supervisor`の下で送る |
-| [webhook.ex](web/lib/quick_poll/notifier/webhook.ex) | 待つ時間の上限、再送、2回届いたときの目印 |
-| [notifier_test.exs](web/test/quick_poll/notifier_test.exs) | 本物の通信をせずに、失敗と再送を確かめる |
+| [notifier.ex](../../../sample-code/quick_poll/lib/quick_poll/notifier.ex) | ビヘイビアで約束を決め、`Task.Supervisor`の下で送る |
+| [webhook.ex](../../../sample-code/quick_poll/lib/quick_poll/notifier/webhook.ex) | 待つ時間の上限、再送、2回届いたときの目印 |
+| [notifier_test.exs](../../../sample-code/quick_poll/test/quick_poll/notifier_test.exs) | 本物の通信をせずに、失敗と再送を確かめる |
 
 - 投票のプロセスから直接送ると、相手の返事を待つ間、投票が止まる。別のプロセスに分けると止まらない（テストで確認）
 - Reqは、POSTを既定では再送しない。2回届くと困る処理が多いからである。再送するなら、同じ知らせだとわかる番号を付ける
@@ -188,10 +188,10 @@ use なしの状態: 0
 
 ## 17章：PlugとPhoenix
 
-[plug_basics.exs](web/examples/plug_basics.exs)は、Phoenixを使わない小さなサーバーです。
+[plug_basics.exs](../../../sample-code/quick_poll/examples/plug_basics.exs)は、Phoenixを使わない小さなサーバーです。
 
 ```bash
-cd docs/research/projects/web
+cd sample-code/quick_poll
 mix run --no-start examples/plug_basics.exs
 ```
 
@@ -206,17 +206,17 @@ mix run --no-start examples/plug_basics.exs
 - `conn`を受け取り、変えた`conn`を返すだけなので、サーバーがなくても関数として試せる
 - この例では毎回つなぎ直すので、pidが変わる。1件が例外で終わっても、次の依頼には影響しない
 - 受け持つプロセスの単位は、HTTPの版で違う。Banditで確かめると、HTTP/1.1では接続ごと、HTTP/2では依頼ごとに1つだった
-- URLやフォームの値は、文字列のキーで届く（[poll_controller.ex](web/lib/quick_poll_web/controllers/poll_controller.ex)）
+- URLやフォームの値は、文字列のキーで届く（[poll_controller.ex](../../../sample-code/quick_poll/lib/quick_poll_web/controllers/poll_controller.ex)）
 - テンプレートに埋め込んだ値は、自動でエスケープされる（テストで確認）
 
 ## 18章：Ecto
 
 | 見る場所 | わかること |
 |---|---|
-| [poll_record.ex](web/lib/quick_poll/store/poll_record.ex) | チェンジセットは、入力から変更点とエラーを計算する、ただの値 |
-| [store.ex](web/lib/quick_poll/store.ex) | 表の行と、計算に使う`Poll`を、境界で変換する |
-| [マイグレーション](web/priv/repo/migrations/20261226000000_create_polls.exs) | 1人1票を、最後に守るのは一意制約 |
-| [poll_server.ex](web/lib/quick_poll/poll_server.ex) | 保存してから返事をする。落ちたら、読み直して始める |
+| [poll_record.ex](../../../sample-code/quick_poll/lib/quick_poll/store/poll_record.ex) | チェンジセットは、入力から変更点とエラーを計算する、ただの値 |
+| [store.ex](../../../sample-code/quick_poll/lib/quick_poll/store.ex) | 表の行と、計算に使う`Poll`を、境界で変換する |
+| [マイグレーション](../../../sample-code/quick_poll/priv/repo/migrations/20261226000000_create_polls.exs) | 1人1票を、最後に守るのは一意制約 |
+| [poll_server.ex](../../../sample-code/quick_poll/lib/quick_poll/poll_server.ex) | 保存してから返事をする。落ちたら、読み直して始める |
 
 11章から持ち越した「再起動で票が消える」問題に、ここで答えが出ます。テストでは、投票のプロセスを強制終了しても、票が残ることを確かめています。
 
@@ -228,7 +228,7 @@ mix run --no-start examples/plug_basics.exs
 
 ## 19章：LiveView
 
-[poll_live_show.ex](web/lib/quick_poll_web/live/poll_live_show.ex)を、GenServerと見比べてください。
+[poll_live_show.ex](../../../sample-code/quick_poll/lib/quick_poll_web/live/poll_live_show.ex)を、GenServerと見比べてください。
 
 | GenServer | LiveView |
 |---|---|
@@ -298,7 +298,7 @@ Registry（aで1票、bで1票）: {1, 1}
 
 ### QuickPollを2つのノードで動かす
 
-[two_nodes.exs](web/examples/two_nodes.exs)の結果です。画面への配信はノードを越えて届きますが、これだけでは正しく動きません。
+[two_nodes.exs](../../../sample-code/quick_poll/examples/two_nodes.exs)の結果です。画面への配信はノードを越えて届きますが、これだけでは正しく動きません。
 
 ```
 bで投票。aに届いた知らせ: %{"花子" => "寿司"}
@@ -326,10 +326,10 @@ aで投票。全員に届いた知らせ: %{"太郎" => "カレー", "花子" =>
 
 ### リリースとコンテナー
 
-[Dockerfile](web/Dockerfile)は2段に分けています。1段目でリリースを作り、2段目には、動かすのに要るものだけを入れます。
+[Dockerfile](../../../sample-code/quick_poll/Dockerfile)は2段に分けています。1段目でリリースを作り、2段目には、動かすのに要るものだけを入れます。
 
 ```bash
-cd docs/research/projects/web
+cd sample-code/quick_poll
 docker build -t quick-poll .
 export SECRET_KEY_BASE=$(openssl rand -hex 48)
 export RELEASE_COOKIE=$(openssl rand -hex 24)
@@ -362,15 +362,15 @@ docker run --rm --name quick-poll --cpus=1.5 --memory=256m \
 
 | 見る場所 | わかること |
 |---|---|
-| [json_formatter.ex](web/lib/quick_poll/json_formatter.ex) | 1件を1行のJSONにする。決めた項目だけを出し、秘密の値が混ざるのを防ぐ |
-| [quick_poll.ex](web/lib/quick_poll.ex)の`vote/3` | `:telemetry.span/3`で、待ち時間を含めた所要時間を知らせる |
-| [telemetry.ex](web/lib/quick_poll_web/telemetry.ex) | 何を集計するかの一覧。投票のidのように、種類が増え続ける値では分類しない |
+| [json_formatter.ex](../../../sample-code/quick_poll/lib/quick_poll/json_formatter.ex) | 1件を1行のJSONにする。決めた項目だけを出し、秘密の値が混ざるのを防ぐ |
+| [quick_poll.ex](../../../sample-code/quick_poll/lib/quick_poll.ex)の`vote/3` | `:telemetry.span/3`で、待ち時間を含めた所要時間を知らせる |
+| [telemetry.ex](../../../sample-code/quick_poll/lib/quick_poll_web/telemetry.ex) | 何を集計するかの一覧。投票のidのように、種類が増え続ける値では分類しない |
 
 開発中は、`mix phx.server`のあとに`http://localhost:4000/dev/dashboard`を開くと、Phoenix LiveDashboardで計測値とプロセスを眺められます。本番では、この画面を入れていません。
 
 ### わざと詰まらせて、原因をたどる
 
-[find_bottleneck.exs](web/examples/find_bottleneck.exs)は、別の接続がデータベースの書き込みを1秒ふさいだ状態で、200人が投票します。
+[find_bottleneck.exs](../../../sample-code/quick_poll/examples/find_bottleneck.exs)は、別の接続がデータベースの書き込みを1秒ふさいだ状態で、200人が投票します。
 
 ```
 普段: 200票、中央値12ミリ秒、最大25ミリ秒
@@ -390,7 +390,7 @@ docker run --rm --name quick-poll --cpus=1.5 --memory=256m \
 たどり方は次のとおりです。
 
 1. 計測値から、投票が急に遅くなったことがわかる
-2. [Diagnostics](web/lib/quick_poll/diagnostics.ex)が、手紙のたまっているプロセスを示す。`Process.set_label/1`で名前を付けたので、どの投票かもわかる
+2. [Diagnostics](../../../sample-code/quick_poll/lib/quick_poll/diagnostics.ex)が、手紙のたまっているプロセスを示す。`Process.set_label/1`で名前を付けたので、どの投票かもわかる
 3. 「実行中」の欄が`Store.save_vote/3`なので、計算ではなく、データベースへの書き込みで待っている
 4. ほかの投票の表示は遅れていない。詰まりは、この投票のプロセスに閉じている
 

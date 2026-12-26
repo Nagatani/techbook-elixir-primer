@@ -19,10 +19,9 @@ const COMMON = [
   ['test', '--warnings-as-errors'],
 ];
 const EXTRA = {
-  web: [
-    ['run', '--no-start', 'examples/plug_basics.exs'],
-    ['run', '--no-start', 'examples/find_bottleneck.exs'],
-    ['run', '--no-start', 'examples/two_nodes.exs'],
+  // ほかの例は、原稿に載せた結果と check-listings.js が照合する
+  'sample-code/quick_poll': [
+    ['credo'],
     ['run', '--no-start', 'examples/two_nodes.exs', 'global'],
   ],
 };
@@ -42,7 +41,8 @@ function mix(cwd, args) {
 function sampleProjects() {
   const base = path.join(ROOT, 'sample-code');
   const children = (dir) => fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(dir, d.name));
-  const listings = children(base).flatMap(children);
+  const chapters = children(base).filter((d) => path.basename(d).startsWith('chapter'));
+  const listings = chapters.flatMap(children);
   return [...listings, ...listings.flatMap(children)].filter((d) => fs.existsSync(path.join(d, 'mix.exs')));
 }
 
@@ -62,14 +62,16 @@ async function check(dir) {
 }
 
 (async () => {
-  // 計算の決まりは、どちらのプロジェクトでも同じファイルであること
-  const [a, b] = ['core', 'web'].map((n) => fs.readFileSync(path.join(BASE, n, 'lib/quick_poll/poll.ex'), 'utf8'));
-  if (a !== b) console.error('失敗: core と web の lib/quick_poll/poll.ex が違う');
-
   const research = fs.readdirSync(BASE).map((n) => path.join(BASE, n)).filter((d) => fs.existsSync(path.join(d, 'mix.exs')));
-  const dirs = [...research, ...sampleProjects()];
+  const dirs = [...research, ...sampleProjects(), path.join(ROOT, 'sample-code', 'quick_poll')];
+
+  // 計算の決まりは、どのプロジェクトでも同じファイルであること
+  const polls = dirs.map((d) => path.join(d, 'lib/quick_poll/poll.ex')).filter((f) => fs.existsSync(f));
+  const same = new Set(polls.map((f) => fs.readFileSync(f, 'utf8'))).size === 1;
+  if (!same) console.error(`失敗: lib/quick_poll/poll.ex の内容がそろっていない（${polls.length}件）`);
+
   const results = await Promise.all(dirs.map(check));
-  const ok = a === b && results.every(Boolean);
+  const ok = same && results.every(Boolean);
   console.log(`Mixプロジェクトの検査: ${ok ? '問題なし' : '問題あり'}（${dirs.length}件）`);
   process.exit(ok ? 0 : 1);
 })();
