@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant B as ブラウザー
+  participant L as LiveViewのプロセス
+  participant P as 投票サーバー
+  B->>L: 1. HTTPで画面を開く
+  L-->>B: 完成したHTML
+  B->>L: 2. WebSocketでつなぎ直す
+  Note over L: 購読してから、結果を読む
+  B->>L: 3. 「寿司」を押す
+  L->>P: 投票を頼む
+  P-->>L: 受け付けた
+  P-)L: 4. 結果が変わった（全員へ）
+  L-->>B: 変わった部分だけ
