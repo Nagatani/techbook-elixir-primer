@@ -4,12 +4,26 @@
 
 | 文書 | 内容 |
 |---|---|
-| [hands-on/README.md](hands-on/README.md) | **最初に読むもの。** コードを動かして理解する教材（15題。1〜8はJavaとの比較、9〜15はVMと言語の落とし穴） |
+| [hands-on/README.md](hands-on/README.md) | コードを動かして理解する教材（16題。1〜8はJavaとの比較、9〜16はVMと言語の落とし穴） |
 | [java-to-elixir.md](java-to-elixir.md) | 文献から集めた「切り替えが必要な考え方」と、章への対応 |
 | [drills/README.md](drills/README.md) | 穴埋め式の基礎ドリル（12組、217問）。自動で採点する |
+| [quickpoll/README.md](quickpoll/README.md) | 本書の題材を、純粋な関数から監視ツリーと通知まで7段階で育てるコード |
+| [tools/README.md](tools/README.md) | メッセージの流れ、監視ツリー、混んでいるプロセスを表示する道具 |
+| [errors/README.md](errors/README.md) | エラー図鑑。実際に起こした41件の表示と、読み方、直し方 |
+| [erlang/README.md](erlang/README.md) | Erlangのコード、エラー、文書の読み方 |
 | [vm-guide.md](vm-guide.md) | Erlang VMの構造と、ほかの実行環境から来た人が気をつけること |
 | [pitfalls.md](pitfalls.md) | つまずきやすい点の一覧（重要度と章つき）と、本への組み込み案 |
+| [learning-research.md](learning-research.md) | 教え方の調査。論文と公開講座の記録から、本の構成への提案 |
+| [version-notes.md](version-notes.md) | 最新バージョンと、古い記事を読むときの注意 |
 | [sources.md](sources.md) | 文献の一覧。内容、対象バージョン、ライセンス、使い方 |
+
+## おすすめの順番
+
+1. [hands-on](hands-on/README.md)の1〜4で、考え方の違いをつかむ
+2. [drills](drills/README.md)の1〜7で、言語の基礎を固める。困ったら[errors](errors/README.md)を引く
+3. [hands-on](hands-on/README.md)の5〜8と、[drills](drills/README.md)の8〜12で、プロセスとOTPに進む。[tools](tools/README.md)で動きを確かめる
+4. [quickpoll](quickpoll/README.md)で、ここまでの知識を1つのアプリケーションにまとめる
+5. [hands-on](hands-on/README.md)の9〜16と[vm-guide.md](vm-guide.md)で、VMの注意点を知る
 
 ## 進め方
 

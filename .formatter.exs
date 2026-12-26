@@ -2,6 +2,7 @@
 [
   line_length: 73,
   inputs: [
-    "{sample-code,exercises,appendix,docs/research}/**/*.{ex,exs}"
+    "{sample-code,exercises,appendix}/**/*.{ex,exs}",
+    "docs/research/**/*.{ex,exs}"
   ]
 ]

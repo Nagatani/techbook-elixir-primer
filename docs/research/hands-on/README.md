@@ -1,6 +1,6 @@
 # 動かして理解する：JavaからElixirへ
 
-Javaがわかる人が、Elixirの考え方を自分の手で確かめるための教材です。15題あります。1〜8はJavaと比べながら考え方を切り替える題、9〜15はElixirだけでErlang VMの性質と言語の落とし穴を確かめる題です。Javaのコードは比べて理解するためのもので、書籍には載せません。
+Javaがわかる人が、Elixirの考え方を自分の手で確かめるための教材です。16題あります。1〜8はJavaと比べながら考え方を切り替える題、9〜16はElixirだけでErlang VMの性質と言語の落とし穴を確かめる題です。Javaのコードは比べて理解するためのもので、書籍には載せません。
 
 ## 準備
 
@@ -1412,6 +1412,140 @@ if の外 => "受付中"
 
 - `if`の結果を`status`に束縛し、外でも「終了」になるように直す
 - `Enum.sort`で日付を並べ、`Enum.sort(dates, Date)`と比べる
+
+## 16. 共有メモリがなくても起こる不具合（9、10章）
+
+### 予想する
+
+GenServerどうしが互いに`call`すると、どうなるか。在庫が1個の商品を2人が同時に買うと、残りはいくつになるか。
+
+### コード
+
+Elixir（[message_bugs.exs](16-message-bugs/message_bugs.exs)）
+
+```elixir
+Logger.configure(level: :none)
+
+# 1. 互いに返事を待ち合う
+defmodule Friend do
+  use GenServer
+  @impl true
+  def init(_), do: {:ok, nil}
+
+  @impl true
+  def handle_call({:ask, other}, _from, state) do
+    # 相手も自分の返事を待っているので、進まない
+    {:reply, GenServer.call(other, :hello, 200), state}
+  end
+
+  def handle_call(:hello, _from, state), do: {:reply, :hi, state}
+end
+
+{:ok, a} = GenServer.start(Friend, nil)
+{:ok, b} = GenServer.start(Friend, nil)
+
+ask = fn from, to ->
+  Task.async(fn ->
+    try do
+      GenServer.call(from, {:ask, to})
+    catch
+      :exit, _ -> :failed
+    end
+  end)
+end
+
+results = Task.await_many([ask.(a, b), ask.(b, a)])
+IO.inspect(results, label: "互いに待つ")
+
+# 2. 自分自身に call する
+defmodule Myself do
+  use GenServer
+  @impl true
+  def init(_), do: {:ok, nil}
+  @impl true
+  def handle_call(:run, _from, state) do
+    {:reply, GenServer.call(self(), :other), state}
+  end
+end
+
+{:ok, me} = GenServer.start(Myself, nil)
+
+try do
+  GenServer.call(me, :run)
+catch
+  :exit, {{reason, _}, _} -> IO.inspect(reason, label: "自分を呼ぶ")
+end
+
+# 3. 2通に分けた依頼の間に、ほかの依頼が割り込む
+{:ok, stock} = Agent.start_link(fn -> 1 end)
+
+buy_in_two_steps = fn ->
+  left = Agent.get(stock, & &1)
+  Process.sleep(10)
+
+  if left > 0 do
+    Agent.update(stock, &(&1 - 1))
+    :bought
+  else
+    :sold_out
+  end
+end
+
+results =
+  [buy_in_two_steps, buy_in_two_steps]
+  |> Enum.map(&Task.async/1)
+  |> Task.await_many()
+
+IO.inspect(results, label: "1個を2人が購入")
+IO.inspect(Agent.get(stock, & &1), label: "残り")
+
+# 4. 確認と更新を1通にまとめる
+{:ok, stock} = Agent.start_link(fn -> 1 end)
+
+buy = fn ->
+  Agent.get_and_update(stock, fn
+    left when left > 0 -> {:bought, left - 1}
+    left -> {:sold_out, left}
+  end)
+end
+
+results = [buy, buy] |> Enum.map(&Task.async/1) |> Task.await_many()
+IO.inspect(Enum.sort(results), label: "まとめた場合")
+```
+
+### 実行する
+
+```bash
+elixir 16-message-bugs/message_bugs.exs
+```
+
+<details><summary>結果</summary>
+
+```
+互いに待つ: [:failed, :failed]
+自分を呼ぶ: :calling_self
+1個を2人が購入: [:bought, :bought]
+残り: -1
+まとめた場合: [:bought, :sold_out]
+```
+
+</details>
+
+<details><summary>解説</summary>
+
+- **互いに待つ:** 2つのGenServerは、どちらも相手の返事を待っていて、届いた依頼を処理できない。ロックを使っていなくても、デッドロックになる。`call`の時間切れがあるので、永久には止まらない。依頼の向きを一方向にそろえると防げる
+- **自分を呼ぶ:** OTPが気づき、`:calling_self`で終わらせる。同じ処理を呼びたいときは、普通の関数に分けて直接呼ぶ
+- **割り込み:** 確認と更新の間に、もう1人の確認が入った。在庫は-1になる。データ競合はないが、競合状態は起こる
+- **まとめた場合:** 確認と更新を1通の手紙にすると、間に割り込まれない
+
+分類は[learning-research.md](../learning-research.md)にまとめています。
+
+</details>
+
+### 変えてみる
+
+- [See](../tools/README.md)を使い、割り込みが起きたときのメッセージの順番を表示する
+- 「互いに待つ」を、片方を`cast`に変えて解決する
 
 ## 理解の確認
 
