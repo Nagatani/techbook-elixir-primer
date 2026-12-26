@@ -10,5 +10,17 @@
     "overlaps": [],
     "overflows": [],
     "collisions": []
+  },
+  "chapter11-strategies": {
+    "minFont": 16,
+    "overlaps": [],
+    "overflows": [],
+    "collisions": []
+  },
+  "chapter12-tree": {
+    "minFont": 16,
+    "overlaps": [],
+    "overflows": [],
+    "collisions": []
   }
 }

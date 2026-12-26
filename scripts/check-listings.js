@@ -124,6 +124,8 @@ function run(job) {
     child.stderr.on('data', (d) => (stderr += d));
     child.on('error', (e) => { problems.push(`${job.where}: ${e.message}`); resolve(); });
     child.on('close', (code) => {
+      // 同じプロジェクトの例を同時に動かすと、Mixが順番待ちを知らせる
+      stderr = stderr.split('\n').filter((l) => !l.includes('Waiting for lock')).join('\n');
       if (code !== 0) problems.push(`${job.where}: 終了コード${code}\n${stderr.trim()}`);
       else if (job.stdout !== null && normalize(stdout) !== normalize(job.stdout)) {
         problems.push(`${job.where}: 実行結果が違う\n--- 原稿\n${job.stdout}\n--- 実際\n${stdout.trimEnd()}`);

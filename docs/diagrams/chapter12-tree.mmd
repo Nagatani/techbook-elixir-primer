@@ -1,0 +1,8 @@
+flowchart TB
+  S["QuickPoll.Supervisor<br>rest_for_one"]
+  S --> R["Registry<br>名前の台帳"]
+  S --> D["PollSupervisor<br>投票を増やす"]
+  D --> A["昼食の監視役"]
+  D --> B["旅行の監視役"]
+  A --> A1["昼食のサーバー"]
+  B --> B1["旅行のサーバー"]
