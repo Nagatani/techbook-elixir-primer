@@ -445,6 +445,15 @@ defmodule QuickPoll.PollServer do
 end
 ```
 
+`alias QuickPoll.Poll`は、長いモジュール名を短く呼ぶための宣言です。この行より後では、`Poll`と書けば`QuickPoll.Poll`を指します。
+`QuickPoll.`のような先頭の部分は、ほかのライブラリと名前が重ならないように付けています。毎回書くと長いので、ファイルの先頭で一度だけ宣言します。
+
+Javaの`import`に近いものですが、ファイルを読み込む働きはありません。変わるのは、呼び名だけです。
+この行を消しても、`QuickPoll.Poll.vote(...)`と毎回書けば、同じように動きます。
+あとで出てくる`alias QuickPoll.{Poll, PollServer}`は、2行の`alias`を1行にまとめた形です。
+
+`Poll.vote/3`が見つからないというエラーが出たら、`alias`を書き忘れて、別の`Poll`を探していないかを確かめてください。
+
 投票を増やす役目は、`PollSupervisor`にまとめます。
 
 <span class="listing-number">**サンプルコード12-5**　quick_poll/lib/quick_poll/poll_supervisor.ex</span>
