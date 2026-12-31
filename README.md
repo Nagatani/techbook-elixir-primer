@@ -18,7 +18,7 @@ Vivliostyle を用いて、Markdown 原稿から PDF（ALPHA版・正規版・KD
 
 ## ライセンス
 
-書籍の文章・図・表紙と `docs/` の文書は著作権で保護されています（All Rights Reserved）。
+書籍の文章・図・表紙と、`docs/`・`mentor/` の文書は著作権で保護されています（All Rights Reserved）。ただし、`mentor/instructions.md` は、個人の学習のためにコピーし、AIに渡して使えます。
 `sample-code/`・`appendix/`・`exercises/` のソースコードと設定ファイル、本を作る仕組み（`scripts/`、表紙のデザインを除く `theme/`、設定ファイル）は MIT ライセンスです。詳しくは `LICENSE` と `LICENSE-CODE` を参照してください。
 
 ## 開発環境
