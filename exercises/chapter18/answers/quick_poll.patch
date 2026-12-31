@@ -1,0 +1,92 @@
+diff --git a/examples/fix_query.exs b/examples/fix_query.exs
+index 5e18fd2..d44c8bf 100644
+--- a/examples/fix_query.exs
++++ b/examples/fix_query.exs
+@@ -15,7 +15,7 @@ for {voter, option} <- [{"花子", "寿司"}, {"太郎", "寿司"}],
+     do: Store.save_vote(id, voter, option)
+ 
+ voter = "花子"
+-query = from(v in VoteRecord, where: v.voter == voter)
++query = from(v in VoteRecord, where: v.voter == ^voter)
+ IO.inspect(Repo.aggregate(query, :count), label: "花子の票")
+ 
+ Example.remove(path)
+diff --git a/lib/quick_poll/store.ex b/lib/quick_poll/store.ex
+index 0553ea7..073cbaf 100644
+--- a/lib/quick_poll/store.ex
++++ b/lib/quick_poll/store.ex
+@@ -60,6 +60,20 @@ defmodule QuickPoll.Store do
+     :ok
+   end
+ 
++  @doc "0票の選択肢も含めて、票の多い順に返す。同じ票数なら、書いた順。"
++  def ranking(poll_id) do
++    Repo.all(
++      from o in OptionRecord,
++        # 票のない選択肢も残すために、left_join にする
++        left_join: v in VoteRecord,
++        on: v.option_id == o.id,
++        where: o.poll_id == ^poll_id,
++        group_by: o.id,
++        order_by: [desc: count(v.id), asc: o.position],
++        select: {o.label, count(v.id)}
++    )
++  end
++
+   defp to_poll(record) do
+     %Poll{
+       title: record.title,
+diff --git a/lib/quick_poll/store/poll_record.ex b/lib/quick_poll/store/poll_record.ex
+index 73ccf86..a2e2760 100644
+--- a/lib/quick_poll/store/poll_record.ex
++++ b/lib/quick_poll/store/poll_record.ex
+@@ -9,6 +9,7 @@ defmodule QuickPoll.Store.PollRecord do
+   schema "polls" do
+     field :title, :string
+     field :status, Ecto.Enum, values: [:open, :closed], default: :open
++    field :closes_at, :utc_datetime
+     # 画面では、1行に1つずつ選択肢を書いてもらう
+     field :options_text, :string, virtual: true
+ 
+@@ -22,13 +23,24 @@ defmodule QuickPoll.Store.PollRecord do
+ 
+   # 入力から受け取ってよい項目
+   @inputs [:title, :options_text]
++  @optional [:closes_at]
+ 
+   def changeset(poll, attrs) do
+     poll
+-    |> cast(attrs, @inputs)
++    |> cast(attrs, @inputs ++ @optional)
+     |> validate_required(@inputs, message: "を入力してください")
+     |> validate_length(:title, max: 50, message: "は50文字までです")
+     |> validate_options()
++    |> validate_closes_at()
++  end
++
++  # 値が変わるときだけ、関数が呼ばれる。空なら確かめない
++  defp validate_closes_at(changeset) do
++    validate_change(changeset, :closes_at, fn :closes_at, at ->
++      if DateTime.after?(at, DateTime.utc_now()),
++        do: [],
++        else: [closes_at: "は未来の日時にしてください"]
++    end)
+   end
+ 
+   defp validate_options(changeset) do
+diff --git a/priv/repo/migrations/20270101000000_add_closes_at_to_polls.exs b/priv/repo/migrations/20270101000000_add_closes_at_to_polls.exs
+new file mode 100644
+index 0000000..9629541
+--- /dev/null
++++ b/priv/repo/migrations/20270101000000_add_closes_at_to_polls.exs
+@@ -0,0 +1,10 @@
++defmodule QuickPoll.Repo.Migrations.AddClosesAtToPolls do
++  use Ecto.Migration
++
++  def change do
++    alter table(:polls) do
++      # 決めない投票もあるので、null を許す
++      add :closes_at, :utc_datetime
++    end
++  end
++end

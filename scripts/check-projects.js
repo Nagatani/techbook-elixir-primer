@@ -2,10 +2,12 @@
 /**
  * docs/research/projects/ と sample-code/ 配下のMixプロジェクトを検査する。
  * 整形、警告なしのコンパイル、テスト、例のスクリプトの順に行い、プロジェクトどうしは並行に進める。
+ * 続けて、第17〜19章の演習の解答例（差分）を、QuickPollの写しに当ててテストする。
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const BASE = path.join(ROOT, 'docs', 'research', 'projects');
@@ -61,6 +63,40 @@ async function check(dir) {
   return true;
 }
 
+/** 演習で配るファイルと解答例の差分を、完成形の写しに重ねて、整形とテストを確かめる */
+async function checkExercise(chapter) {
+  const exercise = path.join(ROOT, 'exercises', chapter);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `quick-poll-${chapter}-`));
+  const run = (cmd, args) => {
+    const { status, stdout, stderr } = spawnSync(cmd, args, { cwd: dir, encoding: 'utf8' });
+    return { ok: status === 0, output: `${stdout}${stderr}` };
+  };
+  try {
+    fs.cpSync(path.join(ROOT, 'sample-code/quick_poll'), dir, {
+      recursive: true, verbatimSymlinks: true, preserveTimestamps: true, filter: (f) => !/\.db(-\w+)?$/.test(f),
+    });
+    fs.cpSync(path.join(exercise, 'quick_poll'), dir, { recursive: true });
+    const steps = [
+      () => mix(dir, ['format', '--check-formatted']),
+      () => run('git', ['apply', path.join(exercise, 'answers/quick_poll.patch')]),
+      () => mix(dir, ['format', '--check-formatted']),
+      () => mix(dir, ['test', '--warnings-as-errors']),
+    ];
+    let last;
+    for (const step of steps) {
+      last = await step();
+      if (!last.ok) {
+        console.error(`失敗: exercises/${chapter} の解答例\n${last.output.trim().split('\n').slice(-40).join('\n')}\n`);
+        return false;
+      }
+    }
+    console.log(`exercises/${chapter} の解答例: ${(last.output.match(/^Result: .*$/m) || [''])[0]}`);
+    return true;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 (async () => {
   const research = fs.readdirSync(BASE).map((n) => path.join(BASE, n)).filter((d) => fs.existsSync(path.join(d, 'mix.exs')));
   const dirs = [...research, ...sampleProjects(), path.join(ROOT, 'sample-code', 'quick_poll')];
@@ -71,7 +107,9 @@ async function check(dir) {
   if (!same) console.error(`失敗: lib/quick_poll/poll.ex の内容がそろっていない（${polls.length}件）`);
 
   const results = await Promise.all(dirs.map(check));
-  const ok = same && results.every(Boolean);
+  // 完成形のコンパイル結果を写して使うので、上の検査のあとに行う
+  const answers = await Promise.all(['chapter17', 'chapter18', 'chapter19'].map(checkExercise));
+  const ok = same && [...results, ...answers].every(Boolean);
   console.log(`Mixプロジェクトの検査: ${ok ? '問題なし' : '問題あり'}（${dirs.length}件）`);
   process.exit(ok ? 0 : 1);
 })();

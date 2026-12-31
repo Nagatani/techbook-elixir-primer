@@ -1,0 +1,76 @@
+diff --git a/examples/fix_plug.exs b/examples/fix_plug.exs
+index e629a1f..cd2f436 100644
+--- a/examples/fix_plug.exs
++++ b/examples/fix_plug.exs
+@@ -12,7 +12,8 @@ defmodule Guarded do
+     if conn.query_params["password"] == "himitsu" do
+       conn
+     else
+-      send_resp(conn, 403, "入れません")
++      # halt/1 で、後ろのPlugへ進まないようにする
++      conn |> send_resp(403, "入れません") |> halt()
+     end
+   end
+ 
+diff --git a/lib/quick_poll_web/controllers/poll_controller.ex b/lib/quick_poll_web/controllers/poll_controller.ex
+index 8a6fdee..7f33b0e 100644
+--- a/lib/quick_poll_web/controllers/poll_controller.ex
++++ b/lib/quick_poll_web/controllers/poll_controller.ex
+@@ -16,6 +16,7 @@ defmodule QuickPollWeb.PollController do
+         json(conn, %{
+           title: poll.title,
+           status: poll.status,
++          total: map_size(poll.votes),
+           results: results
+         })
+ 
+diff --git a/lib/quick_poll_web/endpoint.ex b/lib/quick_poll_web/endpoint.ex
+index 32f0fb2..bed43e2 100644
+--- a/lib/quick_poll_web/endpoint.ex
++++ b/lib/quick_poll_web/endpoint.ex
+@@ -47,6 +47,7 @@ defmodule QuickPollWeb.Endpoint do
+     plug Phoenix.Ecto.CheckRepoStatus, otp_app: :quick_poll
+   end
+ 
++  plug QuickPollWeb.ResponseTime
+   plug Plug.RequestId
+   plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
+ 
+diff --git a/lib/quick_poll_web/response_time.ex b/lib/quick_poll_web/response_time.ex
+new file mode 100644
+index 0000000..6903dad
+--- /dev/null
++++ b/lib/quick_poll_web/response_time.ex
+@@ -0,0 +1,20 @@
++defmodule QuickPollWeb.ResponseTime do
++  @moduledoc "処理にかかった時間を、レスポンスのヘッダーに入れるPlug。"
++  @behaviour Plug
++  import Plug.Conn
++
++  @impl true
++  def init(opts), do: opts
++
++  @impl true
++  def call(conn, _opts) do
++    started = System.monotonic_time()
++
++    # 渡した関数は、レスポンスを送る直前に呼ばれる
++    register_before_send(conn, fn conn ->
++      elapsed = System.monotonic_time() - started
++      time = System.convert_time_unit(elapsed, :native, :microsecond)
++      put_resp_header(conn, "x-response-time", "#{time}us")
++    end)
++  end
++end
+diff --git a/test/quick_poll_web/controllers/poll_controller_test.exs b/test/quick_poll_web/controllers/poll_controller_test.exs
+index 45bf228..12ab4cb 100644
+--- a/test/quick_poll_web/controllers/poll_controller_test.exs
++++ b/test/quick_poll_web/controllers/poll_controller_test.exs
+@@ -25,6 +25,7 @@ defmodule QuickPollWeb.PollControllerTest do
+     assert conn |> get(~p"/api/polls/#{id}") |> json_response(200) == %{
+              "title" => "昼食",
+              "status" => "open",
++             "total" => 1,
+              "results" => [
+                %{"label" => "寿司", "votes" => 1},
+                %{"label" => "カレー", "votes" => 0}

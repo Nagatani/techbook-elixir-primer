@@ -1,0 +1,62 @@
+diff --git a/lib/quick_poll_web/live/countdown_live.ex b/lib/quick_poll_web/live/countdown_live.ex
+new file mode 100644
+index 0000000..d473be8
+--- /dev/null
++++ b/lib/quick_poll_web/live/countdown_live.ex
+@@ -0,0 +1,32 @@
++defmodule QuickPollWeb.CountdownLive do
++  @moduledoc "残り時間を、1秒ごとに減らして見せる。"
++  use QuickPollWeb, :live_view
++
++  @impl true
++  def mount(_params, session, socket) do
++    # テストで待たずに済むように、間隔を外から変えられるようにする
++    tick = session["tick"] || 1000
++
++    # 最初のHTTPでは予約しない。つながったあとの1回だけにする
++    if connected?(socket), do: schedule(tick)
++    {:ok, assign(socket, seconds: session["seconds"] || 60, tick: tick)}
++  end
++
++  @impl true
++  def render(assigns) do
++    ~H"""
++    <p :if={@seconds > 0}>残り{@seconds}秒</p>
++    <p :if={@seconds == 0}>終了</p>
++    """
++  end
++
++  @impl true
++  def handle_info(:tick, socket) do
++    seconds = socket.assigns.seconds - 1
++    # 0になったら、次の予約をしない
++    if seconds > 0, do: schedule(socket.assigns.tick)
++    {:noreply, assign(socket, seconds: seconds)}
++  end
++
++  defp schedule(ms), do: Process.send_after(self(), :tick, ms)
++end
+diff --git a/lib/quick_poll_web/live/practice_live.ex b/lib/quick_poll_web/live/practice_live.ex
+index 459ae03..5931b8b 100644
+--- a/lib/quick_poll_web/live/practice_live.ex
++++ b/lib/quick_poll_web/live/practice_live.ex
+@@ -12,12 +12,17 @@ defmodule QuickPollWeb.PracticeLive do
+     ~H"""
+     <p id="count">{@count}</p>
+     <button id="add" phx-click="add">足す</button>
++    <button :if={@count > 0} id="reset" phx-click="reset">戻す</button>
+     """
+   end
+ 
+   @impl true
+   def handle_event("add", _params, socket) do
+-    assign(socket, count: socket.assigns.count + 1)
+-    {:noreply, socket}
++    # assign/2 は、新しい socket を返す。それを次の状態として渡す
++    {:noreply, assign(socket, count: socket.assigns.count + 1)}
++  end
++
++  def handle_event("reset", _params, socket) do
++    {:noreply, assign(socket, count: 0)}
+   end
+ end

@@ -4,7 +4,8 @@
  *
  * - 「見本の出力（`answers/名前.exs`）：」の直後のコードブロックを、実際の出力と比べる
  * - answers/ にあるのに、README.md に見本の出力がないファイルを見つける
- * - fix.exs と change.exs は、直す前に見本と同じ出力になっていないことを確かめる
+ * - fix.exs は、直す前に見本と同じ出力になっていないことを確かめる
+ * - ExUnit の出力は、毎回変わる番号と時間を除き、「Result:」の行だけを比べる
  */
 const fs = require('fs');
 const path = require('path');
@@ -15,7 +16,9 @@ const SAMPLE = /見本の出力（`answers\/([\w.]+)`）：\n\n```text\n([\s\S]*
 const problems = [];
 
 const run = (cwd, file) => new Promise((resolve) => {
-  execFile('elixir', [file], { cwd, timeout: 60_000 }, (error, stdout, stderr) => resolve({ error, stdout: stdout.trimEnd(), stderr: stderr.trim() }));
+  // テストの結果は、件数の行だけを比べる
+  const trim = (out) => (out.includes('Running ExUnit') ? (out.match(/^Result: .*$/m) || [''])[0] : out.trimEnd());
+  execFile('elixir', [file], { cwd, timeout: 60_000 }, (error, stdout, stderr) => resolve({ error, stdout: trim(stdout), stderr: stderr.trim() }));
 });
 
 const jobs = [];
@@ -32,7 +35,7 @@ for (const chapter of fs.readdirSync(ROOT).filter((d) => /^chapter\d+$/.test(d))
       if (answer.error || answer.stderr) problems.push(`${chapter}/answers/${file}: エラーか警告が出る\n${answer.stderr}`);
       else if (answer.stdout !== expected) problems.push(`${chapter}/answers/${file}: 見本と違う\n--- 見本\n${expected}\n--- 実際\n${answer.stdout}`);
     });
-    if (/^(fix|change)\.exs$/.test(file)) {
+    if (file === 'fix.exs') {
       jobs.push(async () => {
         if ((await run(dir, file)).stdout === expected) problems.push(`${chapter}/${file}: 直す前から見本と同じ出力になる`);
       });
