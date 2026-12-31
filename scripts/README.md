@@ -14,6 +14,7 @@
 | `check-listings.js` | `check:listings` | 原稿のサンプルコードを`sample-code/`のファイルと照合し、実行して（ElixirとJava）、載せた結果と比べる |
 | `check-concepts.js` | `check:concepts` | 説明する章より前の原稿と演習に、まだ習っていない記法が出てこないかを確かめる。台帳は `concepts.js`。わざと先に見せる場所は、理由を付けて例外にする |
 | `check-exercises.js` | `check:exercises` | `exercises/chapterXX/answers/`の解答例を実行し、演習の`README.md`に載せた見本の出力と比べる |
+| `check-errors.js` | `check:errors` | 付録Cの`before/`と`after/`を実行し、`README.md`に載せたコードと表示に合うかを確かめる |
 | `check-research.js` | `check:research` | `docs/research/` のElixirコードを実行し、エラーなく終わるかを確かめる。`exercises/drills/` のドリルは全問の解答を検証する |
 | `check-projects.js` | `check:projects` | `docs/research/projects/` と `sample-code/` のMixプロジェクトについて、整形、警告、テスト、例のスクリプトを確かめる。第17〜19章の演習の解答例は、QuickPollの写しに差分を当ててテストする |
 | `check-code-wrap.js` | `check:code-wrap` | 紙面の幅でコードブロックの行が意図せず折り返さないか検査する |

@@ -5,6 +5,12 @@
 手続き型やオブジェクト指向の言語を学んだ人が、Erlang VMの魅力を引き出せるようになるためのElixirの入門書です。
 企画の軸と章ごとのプロットは [docs/outline.md](docs/outline.md) にあります。
 
+## 読者の方へ
+
+- [exercises/](exercises/README.md): 章ごとの演習と、穴埋めの基礎ドリル
+- [appendix/common-errors/](appendix/common-errors/README.md): よくあるエラーと、エラーにならない間違い
+- [mentor/](mentor/README.md): 読んでいて止まったときに、AIへ渡す指示書
+
 ## このリポジトリについて
 
 書籍の原稿・図・サンプルコード・ビルドの仕組みを含む、著者の作業用リポジトリです。

@@ -68,6 +68,9 @@ jobs:
       - name: 演習の解答例と見本の出力の照合
         run: npm run check:exercises
 
+      - name: 付録Cのコードと表示の照合
+        run: npm run check:errors
+
       - name: 調査資料のコードの実行とドリルの解答の検証
         run: npm run check:research
 

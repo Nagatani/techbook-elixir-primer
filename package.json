@@ -24,6 +24,7 @@
     "fix:elixir": "mix format",
     "check:listings": "node scripts/check-listings.js",
     "check:concepts": "node scripts/check-concepts.js",
+    "check:errors": "node scripts/check-errors.js",
     "check:exercises": "node scripts/check-exercises.js",
     "check:research": "node scripts/check-research.js",
     "check:projects": "node scripts/check-projects.js",

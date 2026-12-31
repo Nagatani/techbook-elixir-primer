@@ -75,6 +75,14 @@ JavaScriptやPythonなどを使ってきた人も、似た書き方に置き換�
 知っている言語の書き方から調べたいときは、付録B「他言語との対応表」を使ってください<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/appendix/language-comparison/`</span>。
 つまずきやすいエラーの対処法は、付録C「Elixirのよくあるエラーと対処法」にあります<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/appendix/common-errors/`</span>。
 
+### 1人で読んでいて、止まったときは
+
+身近に質問できる人がいなければ、AIを質問相手にする方法もあります。
+そのままで尋ねると、まだ習っていない書き方や、正解のコードがいきなり返ってくることがあります。そこで、読んでいる章に合わせ、予想を聞きながら順番に説明してもらうための指示書を用意しました<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/mentor/`</span>。
+使わなくても、本書は読み進められます。AIの答えは間違っていることもあるので、返ってきたコードは、必ず手元で動かして確かめてください。
+
+### 演習とドリル
+
 各章の末尾では、GitHubリポジトリに置いた演習課題へ案内しています。
 第3章からは、空欄を埋めて自動で採点する基礎ドリルも使えます<span class="footnote">`https://github.com/Nagatani/techbook-elixir-primer/tree/main/exercises/drills/`</span>。
 実際に手を動かしてコードを書くことで、理解を定着させましょう。

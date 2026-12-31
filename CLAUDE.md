@@ -21,6 +21,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - `exercises/chapterXX/`: Chapter exercises (`README.md` and starter/solution files)
 - `exercises/drills/`: 読者に配る穴埋め式の基礎ドリル（`drill.exs` と `answers/`）
 - `appendix/<slug>/`: Appendix materials registered in `scripts/appendices.js`
+- `mentor/`: 読者に配る、AIメンターの使い方（`README.md`）と指示書（`instructions.md`）。章で習うことを変えたら、指示書の表も直す
 - `docs/outline.md`: Book concept and plot
 - `docs/research/`: 文献調査（出典とライセンス、Javaとの対比、動かして確かめる教材）。原稿に組み込む前の資料
 - `docs/diagrams/*.mmd`: Mermaid diagram sources (converted to `manuscripts/images/diagrams/*.svg`)
@@ -90,6 +91,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - Check manuscript listings and printed output against `sample-code/`: `npm run check:listings`
 - Check textlint / autofix: `npm run lint`, `npm run lint:fix`
 - Check that notation is not used before the chapter that explains it (`scripts/concepts.js`): `npm run check:concepts`
+- Check appendix C code and messages: `npm run check:errors`
 - Check exercise answers against the sample output: `npm run check:exercises`
 - Update / check book index: `npm run index`, `npm run index:check`
 - Run full local checks: `npm run check:local`
