@@ -33,6 +33,7 @@ step "索引と要約" npm run --silent index:check
 step "図" npm run --silent check:diagrams
 step "Elixirサンプル" npm run --silent check:elixir
 step "原稿のコードと実行結果" npm run --silent check:listings
+step "演習の解答例" npm run --silent check:exercises
 step "調査資料のコード" npm run --silent check:research
 step "Mixプロジェクト" npm run --silent check:projects
 step "textlint" npm run --silent lint

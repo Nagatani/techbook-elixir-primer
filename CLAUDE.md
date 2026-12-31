@@ -86,5 +86,6 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - Check / format Elixir samples: `npm run check:elixir`, `npm run fix:elixir`
 - Check manuscript listings and printed output against `sample-code/`: `npm run check:listings`
 - Check textlint / autofix: `npm run lint`, `npm run lint:fix`
+- Check exercise answers against the sample output: `npm run check:exercises`
 - Update / check book index: `npm run index`, `npm run index:check`
 - Run full local checks: `npm run check:local`
