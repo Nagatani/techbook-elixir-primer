@@ -38,6 +38,8 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - ほかの言語と比べるときの基準は Java 25。レコード、`switch` のパターンマッチ、仮想スレッドがある前提で書き、古い Java と比べない。Java を悪く見せるための、わざと下手なコードは書かない。Java を知らない読者にも伝わる書き方にする
 - 「つまずきやすいところ」の節は、本章のまとめの直前に置く。根拠を`docs/research/pitfalls.md`に記録し、本文で扱っていない思い違いだけを、動くコードで確かめる
 - Erlangのコードは、読むために載せる。必ずElixirの書き方との対応を示し、書けることは求めない
+- 難しい10か所（`docs/clarity.md`）は、「ひとことで、小さく動かす、値を追う、なぜ、壊してみる」の順に説明する。ほかの節には当てはめない
+- 説明する章より前のコードで、まだ習っていない記法を使わない。新しい記法を載せるときは、本文で説明し、`scripts/concepts.js`に加える
 - 投票アプリQuickPollを章ごとに育てる。計算は純粋な関数に置き、プロセスは実行時の性質が必要なときだけ使う
 - 長所だけでなく、向かない用途や落とし穴も書く
 - Erlang VMの「プロセス」とOSのプロセスを混同しない。OSのほうは必ず「OSのプロセス」と書く
@@ -61,6 +63,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
    - サンプルコードのキャプションは `<span class="listing-number">**サンプルコードX-Y**　ファイル名</span>` の形式にする
    - 図の番号はテーマが自動で付けるので、`<figcaption>` には題名だけを書き、本文では「次の図」のように案内する
    - 各章の演習は本文に埋め込まず、`exercises/chapterXX/` へのリンクで案内する
+   - 演習は「予想する」「直す」「変える」「作る」の順に並べ、目安の時間、できた基準、`<details>`のヒントを付ける。解答例は`answers/`に置き、見本の出力は実際に動かした結果を載せる。17〜19章は、QuickPollの写しに重ねる`quick_poll/`と、差分の`answers/quick_poll.patch`にする
    - 付録の正は `scripts/appendices.js`。付録を並べ替えたら `npm run appendix:renumber` と `npm run crossref` を実行する
    - 各章で初めて付録を案内する段落には「付録X「題名」」と `appendix/<slug>/` のURLの両方を記載する
    - 最終章以外の章末は `### 次のステップ` で終え、「基礎課題が完了したら、次の章に進みましょう。」で結ぶ
@@ -86,6 +89,7 @@ This file provides guidance when working with manuscripts, sample code, and buil
 - Check / format Elixir samples: `npm run check:elixir`, `npm run fix:elixir`
 - Check manuscript listings and printed output against `sample-code/`: `npm run check:listings`
 - Check textlint / autofix: `npm run lint`, `npm run lint:fix`
+- Check that notation is not used before the chapter that explains it (`scripts/concepts.js`): `npm run check:concepts`
 - Check exercise answers against the sample output: `npm run check:exercises`
 - Update / check book index: `npm run index`, `npm run index:check`
 - Run full local checks: `npm run check:local`
