@@ -53,6 +53,9 @@ jobs:
       - name: 索引と要約が最新か
         run: npm run index:check
 
+      - name: 習っていない記法が先に出てこないか
+        run: npm run check:concepts
+
       - name: 図の元データと画像の対応
         run: npm run check:diagrams
 

@@ -65,6 +65,7 @@ IO.puts(Report.render(results, bar))
 
 **ビヘイビア**は、モジュールが持つべき関数の一覧です。
 `@callback`で名前、引数、戻り値を決め、実装するモジュールは`@behaviour`で宣言します。
+`::`の右側は、値の種類の説明です。`id :: String.t()`は「`id`は文字列」、`term()`は「どんな値でもよい」と読みます。くわしくは第15章で扱います。
 
 <span class="listing-number">**サンプルコード8-2**　behaviour.exs</span>
 

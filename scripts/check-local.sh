@@ -30,6 +30,7 @@ step() {
 step "構成" npm run --silent check:structure
 step "CLAUDE.mdのルール" npm run --silent check:compliance
 step "索引と要約" npm run --silent index:check
+step "概念の順番" npm run --silent check:concepts
 step "図" npm run --silent check:diagrams
 step "Elixirサンプル" npm run --silent check:elixir
 step "原稿のコードと実行結果" npm run --silent check:listings

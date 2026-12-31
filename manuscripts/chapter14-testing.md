@@ -293,7 +293,7 @@ QuickPollのテストから、サーバーをわざと落とす関数を見て�
   defp wait_until(_check, 0), do: flunk("待っても条件を満たさない")
 
   defp wait_until(check, tries) do
-    unless check.() do
+    if !check.() do
       Process.sleep(5)
       wait_until(check, tries - 1)
     end

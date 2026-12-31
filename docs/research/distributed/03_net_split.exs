@@ -19,7 +19,7 @@ Cluster.copy_module(holder, b)
 on_b = fn m, f, a -> :peer.call(peer, m, f, a) end
 
 wait = fn wait, check ->
-  unless check.() do
+  if !check.() do
     Process.sleep(20)
     wait.(wait, check)
   end

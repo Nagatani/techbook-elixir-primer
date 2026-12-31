@@ -12,9 +12,10 @@
 | `check-claude-md-compliance.js` | `check:compliance` | CLAUDE.mdの表記ルール（リストのコロン、太字の見出し的使用など）への違反を検出する |
 | `check-elixir-samples.js` | `check:elixir` | `sample-code/`・`appendix/`・`exercises/` の Elixir ファイルの構文と整形（1行73桁）を検査する。整形は `fix:elixir` で直す |
 | `check-listings.js` | `check:listings` | 原稿のサンプルコードを`sample-code/`のファイルと照合し、実行して（ElixirとJava）、載せた結果と比べる |
+| `check-concepts.js` | `check:concepts` | 説明する章より前の原稿と演習に、まだ習っていない記法が出てこないかを確かめる。台帳は `concepts.js`。わざと先に見せる場所は、理由を付けて例外にする |
 | `check-exercises.js` | `check:exercises` | `exercises/chapterXX/answers/`の解答例を実行し、演習の`README.md`に載せた見本の出力と比べる |
 | `check-research.js` | `check:research` | `docs/research/` のElixirコードを実行し、エラーなく終わるかを確かめる。`exercises/drills/` のドリルは全問の解答を検証する |
-| `check-projects.js` | `check:projects` | `docs/research/projects/` と `sample-code/` のMixプロジェクトについて、整形、警告、テスト、例のスクリプトを確かめる |
+| `check-projects.js` | `check:projects` | `docs/research/projects/` と `sample-code/` のMixプロジェクトについて、整形、警告、テスト、例のスクリプトを確かめる。第17〜19章の演習の解答例は、QuickPollの写しに差分を当ててテストする |
 | `check-code-wrap.js` | `check:code-wrap` | 紙面の幅でコードブロックの行が意図せず折り返さないか検査する |
 | `build-book-index.js` | `index`、`index:check` | 節単位の索引（`docs/book-index/`）を作り、要約（`docs/summaries/`）の鮮度を検査する |
 | `git-hooks/pre-commit` | `pre-commit` | 共有のpre-commitフック。`git config core.hooksPath scripts/git-hooks` で有効にする |
