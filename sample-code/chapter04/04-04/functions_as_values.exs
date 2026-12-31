@@ -8,7 +8,7 @@ results = [{"寿司", 12}, {"カレー", 30}, {"ラーメン", 7}]
 by_votes = fn {_option, votes} -> votes end
 IO.inspect(Ranking.sort(results, by_votes), label: "票の少ない順")
 
-# & は、短い関数を書くための記法。&1 は1つ目の引数
+# 同じ基準を、& で書く
 IO.inspect(Ranking.sort(results, &elem(&1, 1)), label: "同じ意味")
 IO.inspect(Ranking.sort(results, &(-elem(&1, 1))), label: "多い順")
 
