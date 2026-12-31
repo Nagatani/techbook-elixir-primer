@@ -5,6 +5,12 @@
     "overflows": [],
     "collisions": []
   },
+  "chapter03-list-sharing": {
+    "minFont": 16,
+    "overlaps": [],
+    "overflows": [],
+    "collisions": []
+  },
   "chapter09-process-memory": {
     "minFont": 16,
     "overlaps": [],
